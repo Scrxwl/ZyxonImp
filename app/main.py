@@ -2,6 +2,7 @@ from fastapi import FastAPI
 from contextlib import asynccontextmanager
 from app.database import init_db
 
+#define a vida útil
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     init_db()
