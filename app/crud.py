@@ -70,3 +70,35 @@ def list_products() -> list[ProductResponse]:
         return products
     finally:
         connection.close()
+
+def get_product(product_id: int) -> ProductResponse | None:
+    connection = get_connection()
+    try:
+        cursor = connection.execute("""
+                    SELECT id,
+                    name,
+                    quantity,
+                    unit_cost,
+                    margin_percent,
+                    created_at,
+                    updated_at FROM products
+                    WHERE id = ?
+                  """, (product_id,))
+        
+        product_row = cursor.fetchone()
+
+        if product_row is None:
+            return None 
+
+        product = ProductResponse(
+                        id=product_row["id"],
+                        name=product_row["name"],
+                        quantity=product_row["quantity"],
+                        unit_cost_brl=cents_to_brl(product_row["unit_cost"]),
+                        margin_percent=Decimal(str(product_row["margin_percent"])),
+                        created_at=product_row["created_at"],
+                        updated_at=product_row["updated_at"],
+                    )
+        return product
+    finally:
+        connection.close()

@@ -1,8 +1,8 @@
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from contextlib import asynccontextmanager
 from app.database import init_db
 from app.schemas import ProductCreate, ProductResponse
-from app.crud import create_product, list_products
+from app.crud import create_product, list_products, get_product
 
 #define a vida útil
 @asynccontextmanager
@@ -40,3 +40,14 @@ def add_product(product: ProductCreate):
 @app.get("/products", response_model=list[ProductResponse]) #modelo de resposta deve ser uma lista
 def get_products():
     return list_products()
+
+@app.get("/products/{product_id}", response_model=ProductResponse)
+def read_product(product_id: int):
+    product = get_product(product_id)
+
+    if product is None:
+        raise HTTPException(
+            status_code=404, detail="Produto não encontrado"
+        )
+
+    return product
