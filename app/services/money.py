@@ -7,3 +7,9 @@ def brl_to_cents(value: Decimal) -> int:
     new_value = int(new_value * 100)
 
     return new_value
+
+def cents_to_brl(cost: int) -> Decimal:
+    cost = cost / Decimal("100")
+    new_cost = cost.quantize(Decimal('0.01'))
+
+    return new_cost

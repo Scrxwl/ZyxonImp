@@ -1,9 +1,9 @@
 import sqlite3
 
 from app.database import get_connection
-from app.schemas import ProductCreate
-from app.services.money import brl_to_cents
-
+from app.schemas import ProductCreate, ProductResponse
+from app.services.money import brl_to_cents, cents_to_brl
+from decimal import Decimal
 
 def create_product(product: ProductCreate) -> int:
     #Converte o valor em reais para um inteiro em centavos
@@ -35,5 +35,38 @@ def create_product(product: ProductCreate) -> int:
     except sqlite3.Error:
         connection.rollback()
         raise
+    finally:
+        connection.close()
+
+def list_products() -> list[ProductResponse]:
+    connection = get_connection()
+    try:
+        cursor = connection.execute("""
+            SELECT id,
+            name,
+            quantity,
+            unit_cost,
+            margin_percent,
+            created_at,
+            updated_at FROM products
+            ORDER BY name COLLATE NOCASE
+          """) #COLLATE NOCASE IGNORA O CASE SENSIVITY
+
+        rows = cursor.fetchall()
+        products: list[ProductResponse] = []
+
+        for row in rows:
+            product = ProductResponse(
+                id=row["id"],
+                name=row["name"],
+                quantity=row["quantity"],
+                unit_cost_brl=cents_to_brl(row["unit_cost"]),
+                margin_percent=Decimal(str(row["margin_percent"])),
+                created_at=row["created_at"],
+                updated_at=row["updated_at"],
+            )
+            products.append(product)
+
+        return products
     finally:
         connection.close()

@@ -1,5 +1,6 @@
 from pydantic import BaseModel, Field
 from decimal import Decimal
+from datetime import datetime
 
 #modelo produto nome:tipo = Field(validações) -> ge= maior ou igual/gt = maior que/ le e lt é com menor
 class ProductCreate(BaseModel): 
@@ -7,3 +8,13 @@ class ProductCreate(BaseModel):
     quantity:int = Field(default=0, ge=0)
     unit_cost_brl:Decimal = Field(ge=0, decimal_places=2)
     margin_percent:Decimal = Field(default=30, ge=0, lt=100)
+
+class ProductResponse(BaseModel):
+    id: int
+    name: str
+    quantity: int
+    unit_cost_brl: Decimal
+    margin_percent: Decimal
+    created_at: datetime
+    updated_at: datetime
+

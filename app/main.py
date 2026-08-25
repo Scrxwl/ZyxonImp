@@ -1,8 +1,8 @@
 from fastapi import FastAPI
 from contextlib import asynccontextmanager
 from app.database import init_db
-from app.schemas import ProductCreate
-from app.crud import create_product
+from app.schemas import ProductCreate, ProductResponse
+from app.crud import create_product, list_products
 
 #define a vida útil
 @asynccontextmanager
@@ -36,3 +36,7 @@ def add_product(product: ProductCreate):
     product_id = create_product(product)
     return {"id": product_id, 
            "message": "Produto adicionado"}
+
+@app.get("/products", response_model=list[ProductResponse]) #modelo de resposta deve ser uma lista
+def get_products():
+    return list_products()
