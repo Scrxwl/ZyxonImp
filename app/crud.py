@@ -32,9 +32,11 @@ def create_product(product: ProductCreate) -> int:
         )
         connection.commit()
         return int(cursor.lastrowid)
+    
     except sqlite3.Error:
         connection.rollback()
         raise
+
     finally:
         connection.close()
 
@@ -68,6 +70,7 @@ def list_products() -> list[ProductResponse]:
             products.append(product)
 
         return products
+    
     finally:
         connection.close()
 
@@ -100,5 +103,24 @@ def get_product(product_id: int) -> ProductResponse | None:
                         updated_at=product_row["updated_at"],
                     )
         return product
+    
     finally:
+        connection.close()
+
+def delete_product(product_id: int) -> bool:
+    connection = get_connection()
+
+    try:
+        cursor = connection.execute( """ 
+            DELETE FROM products
+            WHERE id = ? """, (product_id,)
+        )
+        connection.commit()
+        return cursor.rowcount > 0 
+
+    except sqlite3.Error:
+        connection.rollback()
+        raise
+
+    finally: 
         connection.close()

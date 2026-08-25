@@ -2,7 +2,7 @@ from fastapi import FastAPI, HTTPException
 from contextlib import asynccontextmanager
 from app.database import init_db
 from app.schemas import ProductCreate, ProductResponse
-from app.crud import create_product, list_products, get_product
+from app.crud import create_product, list_products, get_product, delete_product
 
 #define a vida útil
 @asynccontextmanager
@@ -51,3 +51,14 @@ def read_product(product_id: int):
         )
 
     return product
+
+@app.delete("/products/{product_id}")
+def remove_product(product_id: int):
+    deleted = delete_product(product_id)
+    if not deleted: 
+        raise HTTPException(
+            status_code=404, detail="Produto não encontrado"
+        )
+
+    return{"id": product_id,
+           "message": "Produto removido"}
