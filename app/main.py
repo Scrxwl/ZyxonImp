@@ -1,6 +1,8 @@
 from fastapi import FastAPI
 from contextlib import asynccontextmanager
 from app.database import init_db
+from app.schemas import ProductCreate
+from app.crud import create_product
 
 #define a vida útil
 @asynccontextmanager
@@ -28,3 +30,9 @@ def pagina_inicial():
 @app.get("/status")
 def verificar_saude():
     return {"status": "ok"}
+
+@app.post("/products", status_code=201)
+def add_product(product: ProductCreate):
+    product_id = create_product(product)
+    return {"id": product_id, 
+           "message": "Produto adicionado"}

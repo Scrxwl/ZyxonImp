@@ -25,7 +25,7 @@ def init_db() -> None:
             id                  INTEGER PRIMARY KEY,
             name                TEXT NOT NULL,
             quantity            INTEGER NOT NULL DEFAULT 0 CHECK(quantity >= 0),
-            unit_cost     INTEGER NOT NULL CHECK(unit_cost >= 0),
+            unit_cost           INTEGER NOT NULL CHECK(unit_cost >= 0),
             margin_percent      REAL NOT NULL DEFAULT 30 CHECK(0 <= margin_percent AND margin_percent < 100),
             created_at          TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
             updated_at          TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
