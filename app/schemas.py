@@ -24,4 +24,11 @@ class ProductUpdate(BaseModel):
     unit_cost_brl: Decimal = Field(ge=0, decimal_places=2)
     margin_percent: Decimal = Field(ge=0, lt=100)
 
+class CurrencyConversionResponse(BaseModel):
+    source_currency: str
+    target_currency: str
+    original_amount: Decimal
+    exchange_rate: Decimal
+    converted_amount_brl: Decimal
+
 

@@ -13,3 +13,9 @@ def cents_to_brl(cost: int) -> Decimal:
     new_cost = cost.quantize(Decimal('0.01'))
 
     return new_cost
+
+def exchange_conversion(original_amount, exchange_rate) -> Decimal:
+    calc = original_amount * exchange_rate
+    calc = calc.quantize(Decimal('0.01'), rounding = ROUND_HALF_UP)
+
+    return calc

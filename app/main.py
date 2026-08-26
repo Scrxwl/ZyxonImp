@@ -1,8 +1,11 @@
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Query
 from contextlib import asynccontextmanager
 from app.database import init_db
-from app.schemas import ProductCreate, ProductResponse, ProductUpdate
+from app.schemas import ProductCreate, ProductResponse, ProductUpdate, CurrencyConversionResponse
 from app.crud import create_product, list_products, get_product, delete_product, update_product
+from app.services.exchange import get_exchange_rate, DEST
+from app.services.money import exchange_conversion
+from decimal import Decimal
 
 #define a vida útil
 @asynccontextmanager
@@ -71,3 +74,22 @@ def edit_product(product_id: int, product: ProductUpdate):
                 )
 
     return get_product(product_id)
+
+@app.get("/exchange/{currency}", response_model=CurrencyConversionResponse)
+async def get_exchange(currency: str, amount: Decimal = Query(gt=0)): #uso do async por conta de esperar uma resposta de outro serviço
+    currency = currency.strip().upper()
+    try:
+        exchange_rate = await get_exchange_rate(currency)
+    except ValueError:
+        raise HTTPException(
+                            status_code=400, detail="Moeda não suportada, tente alguma dessas: USD, EUR ou CNY"
+                        )
+    conversion = exchange_conversion(amount, exchange_rate)
+    response = CurrencyConversionResponse(
+        source_currency=currency,
+        target_currency= DEST,
+        original_amount=amount,
+        exchange_rate=exchange_rate,
+        converted_amount_brl=conversion
+    )
+    return response
