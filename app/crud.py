@@ -1,7 +1,7 @@
 import sqlite3
 
 from app.database import get_connection
-from app.schemas import ProductCreate, ProductResponse
+from app.schemas import ProductCreate, ProductResponse, ProductUpdate
 from app.services.money import brl_to_cents, cents_to_brl
 from decimal import Decimal
 
@@ -120,6 +120,33 @@ def delete_product(product_id: int) -> bool:
 
     except sqlite3.Error:
         connection.rollback()
+
+        raise
+
+    finally: 
+        connection.close()
+
+def update_product(product_id: int, product: ProductUpdate) -> bool:
+    cents = brl_to_cents(product.unit_cost_brl)
+    connection = get_connection()
+
+    try:
+        cursor = connection.execute("""
+            UPDATE products
+            SET
+            name = ?,
+            quantity = ?,
+            unit_cost = ?,
+            margin_percent = ?,
+            updated_at = CURRENT_TIMESTAMP
+            WHERE id = ?
+        """, (product.name, product.quantity, cents, float(product.margin_percent), product_id))
+        connection.commit()
+        return cursor.rowcount > 0 
+
+    except sqlite3.Error:
+        connection.rollback()
+
         raise
 
     finally: 

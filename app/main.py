@@ -1,8 +1,8 @@
 from fastapi import FastAPI, HTTPException
 from contextlib import asynccontextmanager
 from app.database import init_db
-from app.schemas import ProductCreate, ProductResponse
-from app.crud import create_product, list_products, get_product, delete_product
+from app.schemas import ProductCreate, ProductResponse, ProductUpdate
+from app.crud import create_product, list_products, get_product, delete_product, update_product
 
 #define a vida útil
 @asynccontextmanager
@@ -25,7 +25,6 @@ def pagina_inicial():
         "aplicacao": "ZyxonImp",
         "status": "funcionando",
     }
-
 
 @app.get("/status")
 def verificar_saude():
@@ -62,3 +61,13 @@ def remove_product(product_id: int):
 
     return{"id": product_id,
            "message": "Produto removido"}
+
+@app.put("/products/{product_id}", response_model=ProductResponse)
+def edit_product(product_id: int, product: ProductUpdate):
+    updated = update_product(product_id, product)
+    if not updated:
+         raise HTTPException(
+                    status_code=404, detail="Produto não encontrado"
+                )
+
+    return get_product(product_id)

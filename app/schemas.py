@@ -18,3 +18,10 @@ class ProductResponse(BaseModel):
     created_at: datetime
     updated_at: datetime
 
+class ProductUpdate(BaseModel):
+    name: str = Field(min_length=2, max_length=120)
+    quantity: int = Field(ge=0)
+    unit_cost_brl: Decimal = Field(ge=0, decimal_places=2)
+    margin_percent: Decimal = Field(ge=0, lt=100)
+
+
