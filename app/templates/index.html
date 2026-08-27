@@ -1,0 +1,109 @@
+{% extends "base.html" %}
+
+{% block content %}
+    <section class="dashboard-intro">
+        <div>
+            <p class="eyebrow">Resumo do negócio</p>
+            <h2>Acompanhe sua operação em um só lugar.</h2>
+            <p>
+                Consulte seu estoque agora. Os indicadores de vendas e lucro
+                serão ativados quando o módulo de vendas for criado.
+            </p>
+        </div>
+    </section>
+
+    <section class="stats-grid" aria-label="Indicadores principais">
+        <article class="stat-card">
+            <p class="stat-label">Produtos cadastrados</p>
+            <strong>{{ total_products }}</strong>
+            <span>Itens diferentes</span>
+        </article>
+
+        <article class="stat-card">
+            <p class="stat-label">Unidades em estoque</p>
+            <strong>{{ total_units }}</strong>
+            <span>Soma das quantidades</span>
+        </article>
+
+        <article class="stat-card">
+            <p class="stat-label">Custo do estoque</p>
+            <strong>R$ {{ inventory_value }}</strong>
+            <span>Quantidade × custo unitário</span>
+        </article>
+
+        <article class="stat-card pending-card">
+            <p class="stat-label">Lucro em vendas</p>
+            <strong>—</strong>
+            <span>Módulo de vendas pendente</span>
+        </article>
+    </section>
+
+    <section class="dashboard-grid">
+        <article class="panel stock-panel">
+            <header class="panel-header">
+                <div>
+                    <p class="eyebrow">Estoque</p>
+                    <h2>Produtos cadastrados</h2>
+                </div>
+
+                <a class="text-link" href="/estoque">Ver estoque completo</a>
+            </header>
+
+            {% if products %}
+                <div class="table-wrapper">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Produto</th>
+                                <th>Quantidade</th>
+                                <th>Custo unitário</th>
+                                <th>Situação</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for product in products[:5] %}
+                                <tr>
+                                    <td>{{ product.name }}</td>
+                                    <td>{{ product.quantity }}</td>
+                                    <td>R$ {{ product.unit_cost_brl }}</td>
+                                    <td>
+                                        {% if product.quantity <= 5 %}
+                                            <span class="status low-stock">
+                                                Estoque baixo
+                                            </span>
+                                        {% else %}
+                                            <span class="status available">
+                                                Disponível
+                                            </span>
+                                        {% endif %}
+                                    </td>
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            {% else %}
+                <div class="empty-state">
+                    <h3>Nenhum produto cadastrado</h3>
+                    <p>
+                        Use a API de produtos para adicionar o primeiro item
+                        ao seu estoque.
+                    </p>
+                    <a class="primary-button" href="/docs">Abrir documentação</a>
+                </div>
+            {% endif %}
+        </article>
+
+        <article class="panel sales-panel">
+            <p class="eyebrow">Vendas</p>
+            <h2>Desempenho</h2>
+
+            <div class="chart-placeholder" aria-label="Gráfico ainda indisponível">
+                <span>Gráfico de vendas</span>
+                <strong>Em desenvolvimento</strong>
+            </div>
+
+            <a class="text-link" href="/vendas">Acessar módulo de vendas</a>
+        </article>
+    </section>
+{% endblock %}

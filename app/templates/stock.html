@@ -1,0 +1,186 @@
+{% extends "base.html" %}
+
+{% block content %}
+    <div
+        id="stock-feedback"
+        class="feedback"
+        role="status"
+        aria-live="polite"
+    ></div>
+
+    <section class="panel">
+        <header class="panel-header">
+            <div>
+                <p class="eyebrow">Controle de estoque</p>
+                <h2>Todos os produtos</h2>
+            </div>
+
+            <div class="header-actions">
+                <span class="summary-text">
+                    {{ total_products }} produto(s)
+                </span>
+                <button
+                    class="primary-button open-product-dialog"
+                    type="button"
+                >
+                    Adicionar produto
+                </button>
+            </div>
+        </header>
+
+        {% if products %}
+            <div class="table-wrapper">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Produto</th>
+                            <th>Quantidade</th>
+                            <th>Custo unitário</th>
+                            <th>Situação</th>
+                            <th>Ações</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for product in products %}
+                            <tr>
+                                <td>{{ product.name }}</td>
+                                <td>{{ product.quantity }}</td>
+                                <td>R$ {{ product.unit_cost_brl }}</td>
+                                <td>
+                                    {% if product.quantity <= 5 %}
+                                        <span class="status low-stock">
+                                            Estoque baixo
+                                        </span>
+                                    {% else %}
+                                        <span class="status available">
+                                            Disponível
+                                        </span>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    <div class="table-actions">
+                                        <button
+                                            class="secondary-button edit-product"
+                                            type="button"
+                                            data-id="{{ product.id }}"
+                                            data-name="{{ product.name }}"
+                                            data-quantity="{{ product.quantity }}"
+                                            data-cost="{{ product.unit_cost_brl }}"
+                                            data-margin="{{ product.margin_percent }}"
+                                        >
+                                            Editar
+                                        </button>
+
+                                        <button
+                                            class="danger-button delete-product"
+                                            type="button"
+                                            data-id="{{ product.id }}"
+                                            data-name="{{ product.name }}"
+                                        >
+                                            Excluir
+                                        </button>
+                                    </div>
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% else %}
+            <div class="empty-state">
+                <h3>Seu estoque está vazio</h3>
+                <p>Adicione o primeiro produto para começar.</p>
+                <button
+                    class="primary-button open-product-dialog"
+                    type="button"
+                >
+                    Adicionar produto
+                </button>
+            </div>
+        {% endif %}
+    </section>
+
+    <dialog id="product-dialog" class="product-dialog">
+        <form id="product-form" class="product-form">
+            <header class="dialog-header">
+                <div>
+                    <p class="eyebrow">Estoque</p>
+                    <h2 id="product-dialog-title">Adicionar produto</h2>
+                </div>
+
+                <button
+                    id="close-product-dialog"
+                    class="icon-button"
+                    type="button"
+                    aria-label="Fechar formulário"
+                >
+                    ×
+                </button>
+            </header>
+
+            <input id="product-id" type="hidden">
+
+            <div class="form-grid">
+                <label class="form-field full-field">
+                    <span>Nome do produto</span>
+                    <input
+                        id="product-name"
+                        name="name"
+                        type="text"
+                        minlength="2"
+                        maxlength="120"
+                        required
+                    >
+                </label>
+
+                <label class="form-field">
+                    <span>Quantidade</span>
+                    <input
+                        id="product-quantity"
+                        name="quantity"
+                        type="number"
+                        min="0"
+                        step="1"
+                        value="0"
+                        required
+                    >
+                </label>
+
+                <label class="form-field">
+                    <span>Custo unitário em reais</span>
+                    <input
+                        id="product-cost"
+                        name="unit_cost_brl"
+                        type="number"
+                        min="0"
+                        step="0.01"
+                        placeholder="0,00"
+                        required
+                    >
+                </label>
+
+                <input id="product-margin" type="hidden" value="30">
+            </div>
+
+            <p id="form-error" class="form-error" role="alert"></p>
+
+            <footer class="form-actions">
+                <button
+                    id="cancel-product-form"
+                    class="secondary-button"
+                    type="button"
+                >
+                    Cancelar
+                </button>
+
+                <button
+                    id="save-product"
+                    class="primary-button"
+                    type="submit"
+                >
+                    Salvar produto
+                </button>
+            </footer>
+        </form>
+    </dialog>
+{% endblock %}

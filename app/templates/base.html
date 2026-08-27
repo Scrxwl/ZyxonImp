@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ title }} | ZyxonImp</title>
+    <link
+        rel="stylesheet"
+        href="{{ url_for('static', path='/css/style.css') }}?v=2"
+    >
+</head>
+
+<body>
+    <div class="app-layout">
+        <aside class="sidebar">
+            <div class="sidebar-brand">
+                <a href="/">ZyxonImp</a>
+                <p>Hub de importações</p>
+            </div>
+
+            <nav class="sidebar-nav" aria-label="Navegação principal">
+                <a
+                    class="nav-link{% if active_page == 'dashboard' %} active{% endif %}"
+                    href="/"
+                >
+                    Visão geral
+                </a>
+
+                <a
+                    class="nav-link{% if active_page == 'stock' %} active{% endif %}"
+                    href="/estoque"
+                >
+                    Estoque
+                </a>
+
+                <a
+                    class="nav-link{% if active_page == 'sales' %} active{% endif %}"
+                    href="/vendas"
+                >
+                    Vendas
+                </a>
+
+                <a
+                    class="nav-link{% if active_page == 'calculator' %} active{% endif %}"
+                    href="/calculadora"
+                >
+                    Calculadora
+                </a>
+
+                <a class="nav-link docs-link" href="/docs">
+                    Documentação da API
+                </a>
+            </nav>
+        </aside>
+
+        <div class="app-content">
+            <header class="topbar">
+                <div>
+                    <p class="topbar-label">Painel administrativo</p>
+                    <h1>{{ title }}</h1>
+                </div>
+
+                <span class="local-badge">Ambiente local</span>
+            </header>
+
+            <main class="page-content">
+                {% block content %}
+                {% endblock %}
+            </main>
+        </div>
+    </div>
+
+    <script src="{{ url_for('static', path='/js/app.js') }}?v=2"></script>
+</body>
+</html>

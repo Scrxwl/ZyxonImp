@@ -5,7 +5,7 @@ import httpx
 import pytest
 from fastapi.testclient import TestClient
 
-import app.main as main_module
+import app.routers.exchange as exchange_router_module
 
 
 def product_payload(
@@ -27,9 +27,28 @@ def test_root_and_status_routes(client: TestClient) -> None:
     status_response = client.get("/status")
 
     assert root_response.status_code == 200
-    assert root_response.json()["aplicacao"] == "ZyxonImp"
+    assert root_response.headers["content-type"].startswith("text/html")
     assert status_response.status_code == 200
     assert status_response.json() == {"status": "ok"}
+
+
+@pytest.mark.parametrize("path", ["/estoque", "/vendas", "/calculadora"])
+def test_page_routes_return_html(client: TestClient, path: str) -> None:
+    response = client.get(path)
+
+    assert response.status_code == 200
+    assert response.headers["content-type"].startswith("text/html")
+
+
+def test_stock_page_shows_product_controls(client: TestClient) -> None:
+    client.post("/products", json=product_payload())
+
+    response = client.get("/estoque")
+
+    assert response.status_code == 200
+    assert "Adicionar produto" in response.text
+    assert "Editar" in response.text
+    assert "Excluir" in response.text
 
 
 def test_product_lifecycle_through_api(client: TestClient) -> None:
@@ -88,7 +107,7 @@ def test_exchange_route_returns_conversion(
     client: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(
-        main_module,
+        exchange_router_module,
         "get_exchange_rate",
         AsyncMock(return_value=Decimal("5.10")),
     )
@@ -109,7 +128,7 @@ def test_exchange_route_returns_400_for_unsupported_currency(
     client: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(
-        main_module,
+        exchange_router_module,
         "get_exchange_rate",
         AsyncMock(side_effect=ValueError()),
     )
@@ -124,7 +143,7 @@ def test_exchange_route_returns_502_for_external_failure(
     client: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(
-        main_module,
+        exchange_router_module,
         "get_exchange_rate",
         AsyncMock(side_effect=httpx.ConnectError("offline")),
     )
