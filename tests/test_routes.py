@@ -1,0 +1,146 @@
+from decimal import Decimal
+from unittest.mock import AsyncMock
+
+import httpx
+import pytest
+from fastapi.testclient import TestClient
+
+import app.main as main_module
+
+
+def product_payload(
+    name: str = "Teclado",
+    quantity: int = 3,
+    unit_cost_brl: str = "149.90",
+    margin_percent: str = "30",
+) -> dict[str, object]:
+    return {
+        "name": name,
+        "quantity": quantity,
+        "unit_cost_brl": unit_cost_brl,
+        "margin_percent": margin_percent,
+    }
+
+
+def test_root_and_status_routes(client: TestClient) -> None:
+    root_response = client.get("/")
+    status_response = client.get("/status")
+
+    assert root_response.status_code == 200
+    assert root_response.json()["aplicacao"] == "ZyxonImp"
+    assert status_response.status_code == 200
+    assert status_response.json() == {"status": "ok"}
+
+
+def test_product_lifecycle_through_api(client: TestClient) -> None:
+    create_response = client.post("/products", json=product_payload())
+    assert create_response.status_code == 201
+    product_id = create_response.json()["id"]
+
+    get_response = client.get(f"/products/{product_id}")
+    assert get_response.status_code == 200
+    assert get_response.json()["name"] == "Teclado"
+    assert get_response.json()["unit_cost_brl"] == "149.90"
+
+    list_response = client.get("/products")
+    assert list_response.status_code == 200
+    assert len(list_response.json()) == 1
+
+    update_response = client.put(
+        f"/products/{product_id}",
+        json=product_payload(
+            name="Teclado mecânico",
+            quantity=7,
+            unit_cost_brl="249.99",
+            margin_percent="35",
+        ),
+    )
+    assert update_response.status_code == 200
+    assert update_response.json()["name"] == "Teclado mecânico"
+    assert update_response.json()["quantity"] == 7
+
+    delete_response = client.delete(f"/products/{product_id}")
+    assert delete_response.status_code == 200
+    assert client.get(f"/products/{product_id}").status_code == 404
+
+
+def test_product_routes_return_404_for_missing_id(client: TestClient) -> None:
+    assert client.get("/products/999999").status_code == 404
+    assert client.delete("/products/999999").status_code == 404
+    assert client.put(
+        "/products/999999",
+        json=product_payload(),
+    ).status_code == 404
+
+
+def test_product_validation_rejects_negative_quantity(
+    client: TestClient,
+) -> None:
+    response = client.post(
+        "/products",
+        json=product_payload(quantity=-1),
+    )
+
+    assert response.status_code == 422
+
+
+def test_exchange_route_returns_conversion(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(
+        main_module,
+        "get_exchange_rate",
+        AsyncMock(return_value=Decimal("5.10")),
+    )
+
+    response = client.get("/exchange/usd?amount=100")
+
+    assert response.status_code == 200
+    assert response.json() == {
+        "source_currency": "USD",
+        "target_currency": "BRL",
+        "original_amount": "100",
+        "exchange_rate": "5.10",
+        "converted_amount_brl": "510.00",
+    }
+
+
+def test_exchange_route_returns_400_for_unsupported_currency(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(
+        main_module,
+        "get_exchange_rate",
+        AsyncMock(side_effect=ValueError()),
+    )
+
+    response = client.get("/exchange/GBP?amount=100")
+
+    assert response.status_code == 400
+    assert "Moeda não suportada" in response.json()["detail"]
+
+
+def test_exchange_route_returns_502_for_external_failure(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(
+        main_module,
+        "get_exchange_rate",
+        AsyncMock(side_effect=httpx.ConnectError("offline")),
+    )
+
+    response = client.get("/exchange/USD?amount=100")
+
+    assert response.status_code == 502
+    assert response.json() == {
+        "detail": "Conversão indisponível no momento"
+    }
+
+
+@pytest.mark.parametrize("amount", ["0", "-1"])
+def test_exchange_route_rejects_non_positive_amount(
+    client: TestClient, amount: str
+) -> None:
+    response = client.get(f"/exchange/USD?amount={amount}")
+
+    assert response.status_code == 422

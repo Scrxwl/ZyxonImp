@@ -6,6 +6,7 @@ from app.crud import create_product, list_products, get_product, delete_product,
 from app.services.exchange import get_exchange_rate, DEST
 from app.services.money import exchange_conversion
 from decimal import Decimal
+import httpx
 
 #define a vida útil
 @asynccontextmanager
@@ -39,7 +40,7 @@ def add_product(product: ProductCreate):
     return {"id": product_id, 
            "message": "Produto adicionado"}
 
-@app.get("/products", response_model=list[ProductResponse]) #modelo de resposta deve ser uma lista
+@app.get("/products", response_model=list[ProductResponse])
 def get_products():
     return list_products()
 
@@ -76,14 +77,18 @@ def edit_product(product_id: int, product: ProductUpdate):
     return get_product(product_id)
 
 @app.get("/exchange/{currency}", response_model=CurrencyConversionResponse)
-async def get_exchange(currency: str, amount: Decimal = Query(gt=0)): #uso do async por conta de esperar uma resposta de outro serviço
+async def get_exchange(currency: str, amount: Decimal = Query(gt=0)):
     currency = currency.strip().upper()
     try:
         exchange_rate = await get_exchange_rate(currency)
     except ValueError:
         raise HTTPException(
-                            status_code=400, detail="Moeda não suportada, tente alguma dessas: USD, EUR ou CNY"
-                        )
+                status_code=400, detail="Moeda não suportada, tente alguma dessas: USD, EUR ou CNY"
+        )
+    except httpx.HTTPError:
+        raise HTTPException(
+                status_code=502, detail="Conversão indisponível no momento"
+            )
     conversion = exchange_conversion(amount, exchange_rate)
     response = CurrencyConversionResponse(
         source_currency=currency,
