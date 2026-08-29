@@ -28,6 +28,8 @@ def test_root_and_status_routes(client: TestClient) -> None:
 
     assert root_response.status_code == 200
     assert root_response.headers["content-type"].startswith("text/html")
+    assert "style.css?v=" in root_response.text
+    assert "app.js?v=" in root_response.text
     assert status_response.status_code == 200
     assert status_response.json() == {"status": "ok"}
 

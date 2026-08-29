@@ -7,8 +7,17 @@ from app.crud import list_products
 
 
 APP_DIR = Path(__file__).resolve().parent.parent
+STATIC_DIR = APP_DIR / "static"
 
 templates = Jinja2Templates(directory=APP_DIR / "templates")
+
+
+def static_version(relative_path: str) -> int:
+    static_file = STATIC_DIR / relative_path
+    return static_file.stat().st_mtime_ns
+
+
+templates.env.globals["static_version"] = static_version
 
 router = APIRouter(tags=["pages"])
 

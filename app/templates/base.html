@@ -6,7 +6,7 @@
     <title>{{ title }} | ZyxonImp</title>
     <link
         rel="stylesheet"
-        href="{{ url_for('static', path='/css/style.css') }}?v=2"
+        href="{{ url_for('static', path='/css/style.css') }}?v={{ static_version('css/style.css') }}"
     >
 </head>
 
@@ -70,6 +70,6 @@
         </div>
     </div>
 
-    <script src="{{ url_for('static', path='/js/app.js') }}?v=2"></script>
+    <script src="{{ url_for('static', path='/js/app.js') }}?v={{ static_version('js/app.js') }}"></script>
 </body>
 </html>

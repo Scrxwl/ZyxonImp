@@ -14,6 +14,36 @@ document.addEventListener("DOMContentLoaded", () => {
     const productMargin = document.querySelector("#product-margin");
     const formError = document.querySelector("#form-error");
     const saveButton = document.querySelector("#save-product");
+    const feedback = document.querySelector("#stock-feedback");
+    const feedbackStorageKey = "zyxonimp-stock-feedback";
+
+    function showFeedback(message, type = "success") {
+        feedback.textContent = message;
+        feedback.classList.remove("feedback-success", "feedback-error");
+        feedback.classList.add(
+            type === "error" ? "feedback-error" : "feedback-success",
+        );
+
+        window.setTimeout(() => {
+            feedback.textContent = "";
+            feedback.classList.remove("feedback-success", "feedback-error");
+        }, 5000);
+    }
+
+    function storeFeedback(message) {
+        window.sessionStorage.setItem(feedbackStorageKey, message);
+    }
+
+    function restoreFeedback() {
+        const message = window.sessionStorage.getItem(feedbackStorageKey);
+
+        if (!message) {
+            return;
+        }
+
+        window.sessionStorage.removeItem(feedbackStorageKey);
+        showFeedback(message);
+    }
 
     function showDialog() {
         if (typeof dialog.showModal === "function") {
@@ -67,6 +97,8 @@ document.addEventListener("DOMContentLoaded", () => {
         return data?.detail ?? "Não foi possível concluir a operação.";
     }
 
+    restoreFeedback();
+
     document.querySelectorAll(".open-product-dialog").forEach((button) => {
         button.addEventListener("click", openCreateDialog);
     });
@@ -112,6 +144,11 @@ document.addEventListener("DOMContentLoaded", () => {
                 throw new Error(await getErrorMessage(response));
             }
 
+            storeFeedback(
+                id
+                    ? "Produto atualizado com sucesso."
+                    : "Produto adicionado com sucesso.",
+            );
             window.location.reload();
         } catch (error) {
             formError.textContent = error.message;
@@ -140,9 +177,10 @@ document.addEventListener("DOMContentLoaded", () => {
                     throw new Error(await getErrorMessage(response));
                 }
 
+                storeFeedback("Produto excluído com sucesso.");
                 window.location.reload();
             } catch (error) {
-                window.alert(error.message);
+                showFeedback(error.message, "error");
                 button.disabled = false;
             }
         });
