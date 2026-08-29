@@ -19,3 +19,18 @@ def exchange_conversion(original_amount, exchange_rate) -> Decimal:
     calc = calc.quantize(Decimal('0.01'), rounding = ROUND_HALF_UP)
 
     return calc
+
+def suggest_sale_price(cost: Decimal, margin_percent: Decimal) -> Decimal:
+    if cost < 0:
+        raise ValueError("O custo não pode ser negativo")
+    if margin_percent < 0:
+        raise ValueError("A margem tem que ser positiva")
+    if margin_percent >= Decimal("100"):
+        raise ValueError("A margem tem que ser menor que 100")
+
+    margin_decimal = margin_percent/Decimal("100")
+
+    suggested_sale_price = cost/(Decimal("1")-margin_decimal)
+    suggested_sale_price = suggested_sale_price.quantize(Decimal('0.01'), rounding = ROUND_HALF_UP)
+
+    return suggested_sale_price

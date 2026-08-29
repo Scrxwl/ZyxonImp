@@ -165,3 +165,33 @@ def test_exchange_route_rejects_non_positive_amount(
     response = client.get(f"/exchange/USD?amount={amount}")
 
     assert response.status_code == 422
+
+
+def test_pricing_route_returns_price_suggestion(
+    client: TestClient,
+) -> None:
+    response = client.post(
+        "/pricing/suggest",
+        json={"cost_brl": "100.00", "margin_percent": "20"},
+    )
+
+    assert response.status_code == 200
+    assert response.json() == {
+        "cost_brl": "100.00",
+        "margin_percent": "20",
+        "suggested_sale_price_brl": "125.00",
+        "expected_profit_brl": "25.00",
+    }
+
+
+@pytest.mark.parametrize("margin_percent", ["-0.01", "100", "120"])
+def test_pricing_route_rejects_invalid_margin(
+    client: TestClient,
+    margin_percent: str,
+) -> None:
+    response = client.post(
+        "/pricing/suggest",
+        json={"cost_brl": "100.00", "margin_percent": margin_percent},
+    )
+
+    assert response.status_code == 422

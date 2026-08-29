@@ -2,7 +2,12 @@ from decimal import Decimal
 
 import pytest
 
-from app.services.money import brl_to_cents, cents_to_brl, exchange_conversion
+from app.services.money import (
+    brl_to_cents,
+    cents_to_brl,
+    exchange_conversion,
+    suggest_sale_price,
+)
 
 
 @pytest.mark.parametrize(
@@ -42,3 +47,37 @@ def test_exchange_conversion(
     amount: Decimal, rate: Decimal, expected: Decimal
 ) -> None:
     assert exchange_conversion(amount, rate) == expected
+
+
+@pytest.mark.parametrize(
+    ("cost", "margin_percent", "expected"),
+    [
+        (Decimal("100.00"), Decimal("20"), Decimal("125.00")),
+        (Decimal("200.00"), Decimal("0"), Decimal("200.00")),
+        (Decimal("75.50"), Decimal("30"), Decimal("107.86")),
+        (Decimal("19.99"), Decimal("35"), Decimal("30.75")),
+    ],
+)
+def test_suggest_sale_price(
+    cost: Decimal,
+    margin_percent: Decimal,
+    expected: Decimal,
+) -> None:
+    assert suggest_sale_price(cost, margin_percent) == expected
+
+
+@pytest.mark.parametrize(
+    ("cost", "margin_percent"),
+    [
+        (Decimal("-0.01"), Decimal("20")),
+        (Decimal("100.00"), Decimal("-0.01")),
+        (Decimal("100.00"), Decimal("100")),
+        (Decimal("100.00"), Decimal("120")),
+    ],
+)
+def test_suggest_sale_price_rejects_invalid_values(
+    cost: Decimal,
+    margin_percent: Decimal,
+) -> None:
+    with pytest.raises(ValueError):
+        suggest_sale_price(cost, margin_percent)

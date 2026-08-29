@@ -31,4 +31,15 @@ class CurrencyConversionResponse(BaseModel):
     exchange_rate: Decimal
     converted_amount_brl: Decimal
 
+class PriceSuggestionRequest(BaseModel):
+    cost_brl: Decimal = Field(ge=0, decimal_places=2)
+    margin_percent: Decimal = Field(ge=0, lt=100, decimal_places=2)
+
+class PriceSuggestionResponse(BaseModel):
+    cost_brl: Decimal
+    margin_percent: Decimal
+    suggested_sale_price_brl: Decimal
+    expected_profit_brl: Decimal
+
+
 
