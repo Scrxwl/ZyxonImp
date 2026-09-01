@@ -29,8 +29,26 @@ def init_db() -> None:
             margin_percent      REAL NOT NULL DEFAULT 30 CHECK(0 <= margin_percent AND margin_percent < 100),
             created_at          TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
             updated_at          TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
-            ) """
-        )
+            )
+            """)
+
+        connection.execute("""
+            CREATE TABLE IF NOT EXISTS sales(
+            id                      INTEGER PRIMARY KEY,
+            product_id              INTEGER NOT NULL REFERENCES products(id),
+            product_name            TEXT NOT NULL,
+            quantity                INTEGER NOT NULL CHECK(quantity > 0),
+            unit_cost               INTEGER NOT NULL CHECK(unit_cost >= 0),
+            sale_price              INTEGER NOT NULL CHECK(sale_price > 0),
+            total_revenue           INTEGER NOT NULL CHECK(total_revenue > 0),
+            profit                  INTEGER NOT NULL,
+            status                  TEXT NOT NULL DEFAULT 'completed' CHECK(status IN ('completed', 'cancelled')),
+            sold_at                 TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            cancelled_at            TEXT,
+            cancellation_reason     TEXT
+            )
+            """)
+
         connection.commit()
     finally: 
         connection.close()

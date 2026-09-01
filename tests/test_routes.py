@@ -6,6 +6,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 import app.routers.exchange as exchange_router_module
+import app.routers.imports as imports_router_module
 
 
 def product_payload(
@@ -40,6 +41,30 @@ def test_page_routes_return_html(client: TestClient, path: str) -> None:
 
     assert response.status_code == 200
     assert response.headers["content-type"].startswith("text/html")
+
+
+def test_calculator_page_connects_import_calculation(
+    client: TestClient,
+) -> None:
+    page_response = client.get("/calculadora")
+    script_response = client.get("/static/js/app.js")
+
+    assert page_response.status_code == 200
+    assert 'id="product-currency"' in page_response.text
+    assert 'id="product-amount"' in page_response.text
+    assert 'id="freight-currency"' in page_response.text
+    assert 'id="freight-amount"' in page_response.text
+    assert 'id="taxes-brl"' in page_response.text
+    assert 'id="other-costs-brl"' in page_response.text
+    assert 'id="import-quantity"' in page_response.text
+    assert 'id="calculator-margin"' in page_response.text
+    assert 'id="calculator-result"' in page_response.text
+    assert 'id="save-to-stock-form"' in page_response.text
+    assert 'id="stock-product-name"' in page_response.text
+    assert 'id="save-to-stock"' in page_response.text
+    assert script_response.status_code == 200
+    assert 'fetch("/imports/calculate"' in script_response.text
+    assert 'fetch("/products"' in script_response.text
 
 
 def test_stock_page_shows_product_controls(client: TestClient) -> None:
@@ -195,3 +220,184 @@ def test_pricing_route_rejects_invalid_margin(
     )
 
     assert response.status_code == 422
+
+
+def import_payload(**overrides: object) -> dict[str, object]:
+    payload: dict[str, object] = {
+        "product_currency": "USD",
+        "product_amount": "100.00",
+        "freight_currency": "BRL",
+        "freight_amount": "100.00",
+        "taxes_brl": "80.00",
+        "other_costs_brl": "20.00",
+        "quantity": 10,
+        "margin_percent": "20",
+    }
+    payload.update(overrides)
+    return payload
+
+
+def test_import_route_calculates_brl_freight(
+    client: TestClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    exchange_rate_mock = AsyncMock(return_value=Decimal("5.20"))
+    monkeypatch.setattr(
+        imports_router_module,
+        "get_exchange_rate",
+        exchange_rate_mock,
+    )
+
+    response = client.post("/imports/calculate", json=import_payload())
+
+    assert response.status_code == 200
+    assert response.json() == {
+        "product_currency": "USD",
+        "product_amount": "100.00",
+        "product_exchange_rate": "5.20",
+        "product_cost_brl": "520.00",
+        "freight_currency": "BRL",
+        "freight_amount": "100.00",
+        "freight_exchange_rate": None,
+        "freight_cost_brl": "100.00",
+        "taxes_brl": "80.00",
+        "other_costs_brl": "20.00",
+        "total_import_cost_brl": "720.00",
+        "quantity": 10,
+        "unit_cost_brl": "72.00",
+        "margin_percent": "20",
+        "suggested_sale_price_brl": "90.00",
+        "expected_profit_per_unit_brl": "18.00",
+        "projected_profit_brl": "180.00",
+    }
+    exchange_rate_mock.assert_awaited_once_with("USD")
+
+
+def test_import_route_reuses_product_rate_for_same_freight_currency(
+    client: TestClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    exchange_rate_mock = AsyncMock(return_value=Decimal("5.20"))
+    monkeypatch.setattr(
+        imports_router_module,
+        "get_exchange_rate",
+        exchange_rate_mock,
+    )
+
+    response = client.post(
+        "/imports/calculate",
+        json=import_payload(
+            freight_currency="USD",
+            freight_amount="20.00",
+            taxes_brl="0",
+            other_costs_brl="0",
+        ),
+    )
+
+    assert response.status_code == 200
+    assert response.json()["freight_exchange_rate"] == "5.20"
+    assert response.json()["freight_cost_brl"] == "104.00"
+    exchange_rate_mock.assert_awaited_once_with("USD")
+
+
+def test_import_route_fetches_another_rate_for_different_freight_currency(
+    client: TestClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    exchange_rate_mock = AsyncMock(
+        side_effect=[Decimal("5.20"), Decimal("0.72")],
+    )
+    monkeypatch.setattr(
+        imports_router_module,
+        "get_exchange_rate",
+        exchange_rate_mock,
+    )
+
+    response = client.post(
+        "/imports/calculate",
+        json=import_payload(
+            freight_currency="CNY",
+            freight_amount="100.00",
+            taxes_brl="0",
+            other_costs_brl="0",
+        ),
+    )
+
+    assert response.status_code == 200
+    assert response.json()["freight_exchange_rate"] == "0.72"
+    assert response.json()["freight_cost_brl"] == "72.00"
+    assert exchange_rate_mock.await_count == 2
+
+
+@pytest.mark.parametrize(
+    "overrides",
+    [
+        {"product_currency": "GBP"},
+        {"product_amount": "0"},
+        {"freight_amount": "-0.01"},
+        {"quantity": 0},
+        {"margin_percent": "100"},
+    ],
+)
+def test_import_route_rejects_invalid_input(
+    client: TestClient,
+    overrides: dict[str, object],
+) -> None:
+    response = client.post(
+        "/imports/calculate",
+        json=import_payload(**overrides),
+    )
+
+    assert response.status_code == 422
+
+
+def test_import_route_returns_502_when_exchange_service_fails(
+    client: TestClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(
+        imports_router_module,
+        "get_exchange_rate",
+        AsyncMock(side_effect=httpx.ConnectError("offline")),
+    )
+
+    response = client.post("/imports/calculate", json=import_payload())
+
+    assert response.status_code == 502
+    assert response.json() == {
+        "detail": "Não foi possível consultar a cotação"
+    }
+
+
+def test_import_result_can_be_saved_as_product(
+    client: TestClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(
+        imports_router_module,
+        "get_exchange_rate",
+        AsyncMock(return_value=Decimal("5.20")),
+    )
+    calculation_response = client.post(
+        "/imports/calculate",
+        json=import_payload(),
+    )
+    calculation = calculation_response.json()
+
+    create_response = client.post(
+        "/products",
+        json={
+            "name": "Fone Bluetooth",
+            "quantity": calculation["quantity"],
+            "unit_cost_brl": calculation["unit_cost_brl"],
+            "margin_percent": calculation["margin_percent"],
+        },
+    )
+
+    assert calculation_response.status_code == 200
+    assert create_response.status_code == 201
+    product = client.get(f"/products/{create_response.json()['id']}").json()
+    assert product["name"] == "Fone Bluetooth"
+    assert product["quantity"] == 10
+    assert product["unit_cost_brl"] == "72.00"
+    assert Decimal(product["margin_percent"]) == Decimal("20")

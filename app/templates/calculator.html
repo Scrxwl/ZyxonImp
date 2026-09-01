@@ -1,4 +1,279 @@
 {% extends "base.html" %}
 
 {% block content %}
+    <section class="calculator-intro">
+        <p class="eyebrow">Custo de importação e precificação</p>
+        <h2>Calcule o custo real do seu produto importado</h2>
+        <p>
+            Converta produto e frete para reais, inclua impostos e outros
+            custos e receba o custo unitário e uma sugestão de venda.
+        </p>
+    </section>
+
+    <section class="calculator-grid">
+        <article class="panel calculator-panel">
+            <header class="calculator-panel-header">
+                <span class="step-number">1</span>
+                <div>
+                    <p class="eyebrow">Dados da importação</p>
+                    <h2>Informe os custos do lote</h2>
+                </div>
+            </header>
+
+            <form id="calculator-form" class="calculator-form">
+                <label class="form-field">
+                    <span>Moeda do produto</span>
+                    <select id="product-currency" name="product_currency" required>
+                        <option value="USD">USD — Dólar americano</option>
+                        <option value="EUR">EUR — Euro</option>
+                        <option value="CNY">CNY — Yuan chinês</option>
+                    </select>
+                </label>
+
+                <label class="form-field">
+                    <span>Valor total dos produtos</span>
+                    <input
+                        id="product-amount"
+                        name="product_amount"
+                        type="number"
+                        min="0.01"
+                        step="0.01"
+                        placeholder="100.00"
+                        required
+                    >
+                </label>
+
+                <label class="form-field">
+                    <span>Moeda do frete</span>
+                    <select id="freight-currency" name="freight_currency" required>
+                        <option value="BRL">BRL — Real brasileiro</option>
+                        <option value="USD">USD — Dólar americano</option>
+                        <option value="EUR">EUR — Euro</option>
+                        <option value="CNY">CNY — Yuan chinês</option>
+                    </select>
+                </label>
+
+                <label class="form-field">
+                    <span>Valor do frete</span>
+                    <input
+                        id="freight-amount"
+                        name="freight_amount"
+                        type="number"
+                        min="0"
+                        step="0.01"
+                        value="0"
+                        required
+                    >
+                </label>
+
+                <label class="form-field">
+                    <span>Impostos em BRL</span>
+                    <input
+                        id="taxes-brl"
+                        name="taxes_brl"
+                        type="number"
+                        min="0"
+                        step="0.01"
+                        value="0"
+                        required
+                    >
+                </label>
+
+                <label class="form-field">
+                    <span>Outros custos em BRL</span>
+                    <input
+                        id="other-costs-brl"
+                        name="other_costs_brl"
+                        type="number"
+                        min="0"
+                        step="0.01"
+                        value="0"
+                        required
+                    >
+                </label>
+
+                <label class="form-field">
+                    <span>Quantidade de unidades</span>
+                    <input
+                        id="import-quantity"
+                        name="quantity"
+                        type="number"
+                        min="1"
+                        step="1"
+                        value="1"
+                        required
+                    >
+                </label>
+
+                <label class="form-field">
+                    <span>Margem desejada (%)</span>
+                    <input
+                        id="calculator-margin"
+                        name="margin_percent"
+                        type="number"
+                        min="0"
+                        max="99.99"
+                        step="0.01"
+                        value="20"
+                        required
+                    >
+                </label>
+
+                <p
+                    id="calculator-error"
+                    class="form-error calculator-form-full"
+                    role="alert"
+                ></p>
+
+                <button
+                    id="calculate-import"
+                    class="primary-button calculator-submit calculator-form-full"
+                    type="submit"
+                >
+                    Calcular importação
+                </button>
+            </form>
+        </article>
+
+        <article id="calculator-result" class="panel result-panel" hidden>
+            <header class="calculator-panel-header">
+                <span class="step-number result-step">2</span>
+                <div>
+                    <p class="eyebrow">Resultado</p>
+                    <h2>Resumo da importação</h2>
+                </div>
+            </header>
+
+            <dl class="result-list">
+                <div class="result-row">
+                    <dt>Valor original dos produtos</dt>
+                    <dd id="result-product-original">—</dd>
+                </div>
+
+                <div class="result-row">
+                    <dt>Cotação do produto</dt>
+                    <dd id="result-product-rate">—</dd>
+                </div>
+
+                <div class="result-row">
+                    <dt>Produtos convertidos</dt>
+                    <dd id="result-product-cost">—</dd>
+                </div>
+
+                <div class="result-row">
+                    <dt>Valor original do frete</dt>
+                    <dd id="result-freight-original">—</dd>
+                </div>
+
+                <div class="result-row">
+                    <dt>Cotação do frete</dt>
+                    <dd id="result-freight-rate">—</dd>
+                </div>
+
+                <div class="result-row">
+                    <dt>Frete convertido</dt>
+                    <dd id="result-freight-cost">—</dd>
+                </div>
+
+                <div class="result-row">
+                    <dt>Impostos</dt>
+                    <dd id="result-taxes">—</dd>
+                </div>
+
+                <div class="result-row">
+                    <dt>Outros custos</dt>
+                    <dd id="result-other-costs">—</dd>
+                </div>
+
+                <div class="result-row result-total">
+                    <dt>Custo total da importação</dt>
+                    <dd id="result-total-cost">—</dd>
+                </div>
+
+                <div class="result-row">
+                    <dt>Quantidade</dt>
+                    <dd id="result-quantity">—</dd>
+                </div>
+
+                <div class="result-row">
+                    <dt>Custo por unidade</dt>
+                    <dd id="result-unit-cost">—</dd>
+                </div>
+
+                <div class="result-row result-highlight">
+                    <dt>Preço de venda sugerido</dt>
+                    <dd id="result-sale-price">—</dd>
+                </div>
+
+                <div class="result-row">
+                    <dt>Lucro esperado por unidade</dt>
+                    <dd id="result-unit-profit">—</dd>
+                </div>
+
+                <div class="result-row">
+                    <dt>Lucro projetado do lote</dt>
+                    <dd id="result-projected-profit">—</dd>
+                </div>
+
+                <div class="result-row">
+                    <dt>Margem aplicada</dt>
+                    <dd id="result-margin">—</dd>
+                </div>
+            </dl>
+
+            <p class="result-note">
+                As cotações vêm da AwesomeAPI. Impostos e outros custos são
+                informados manualmente em reais.
+            </p>
+
+            <section class="stock-save-card" aria-labelledby="stock-save-title">
+                <div>
+                    <p class="eyebrow">Próximo passo</p>
+                    <h3 id="stock-save-title">Salvar produto no estoque</h3>
+                    <p>
+                        A quantidade, o custo unitário e a margem serão
+                        preenchidos com os valores deste cálculo.
+                    </p>
+                </div>
+
+                <form id="save-to-stock-form" class="stock-save-form">
+                    <label class="form-field">
+                        <span>Nome do produto</span>
+                        <input
+                            id="stock-product-name"
+                            name="name"
+                            type="text"
+                            minlength="2"
+                            maxlength="120"
+                            placeholder="Ex.: Fone Bluetooth"
+                            required
+                        >
+                    </label>
+
+                    <button
+                        id="save-to-stock"
+                        class="primary-button stock-save-submit"
+                        type="submit"
+                    >
+                        Salvar no estoque
+                    </button>
+
+                    <p
+                        id="stock-save-feedback"
+                        class="feedback stock-save-feedback"
+                        role="status"
+                    ></p>
+
+                    <a
+                        id="view-saved-product"
+                        class="text-link stock-link"
+                        href="/estoque"
+                        hidden
+                    >
+                        Ver produto no estoque →
+                    </a>
+                </form>
+            </section>
+        </article>
+    </section>
 {% endblock %}

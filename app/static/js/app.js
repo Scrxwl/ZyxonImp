@@ -1,4 +1,4 @@
-document.addEventListener("DOMContentLoaded", () => {
+function initializeStockPage() {
     const dialog = document.querySelector("#product-dialog");
 
     if (!dialog) {
@@ -185,4 +185,227 @@ document.addEventListener("DOMContentLoaded", () => {
             }
         });
     });
+}
+
+async function getApiErrorMessage(response) {
+    const data = await response.json().catch(() => null);
+
+    if (Array.isArray(data?.detail)) {
+        return data.detail.map((error) => error.msg).join("; ");
+    }
+
+    return data?.detail ?? "Não foi possível concluir a operação.";
+}
+
+function initializeCalculatorPage() {
+    const form = document.querySelector("#calculator-form");
+
+    if (!form) {
+        return;
+    }
+
+    const productCurrencyInput = document.querySelector("#product-currency");
+    const productAmountInput = document.querySelector("#product-amount");
+    const freightCurrencyInput = document.querySelector("#freight-currency");
+    const freightAmountInput = document.querySelector("#freight-amount");
+    const taxesInput = document.querySelector("#taxes-brl");
+    const otherCostsInput = document.querySelector("#other-costs-brl");
+    const quantityInput = document.querySelector("#import-quantity");
+    const marginInput = document.querySelector("#calculator-margin");
+    const errorMessage = document.querySelector("#calculator-error");
+    const submitButton = document.querySelector("#calculate-import");
+    const resultPanel = document.querySelector("#calculator-result");
+    const productOriginal = document.querySelector("#result-product-original");
+    const productRate = document.querySelector("#result-product-rate");
+    const productCost = document.querySelector("#result-product-cost");
+    const freightOriginal = document.querySelector("#result-freight-original");
+    const freightRate = document.querySelector("#result-freight-rate");
+    const freightCost = document.querySelector("#result-freight-cost");
+    const taxes = document.querySelector("#result-taxes");
+    const otherCosts = document.querySelector("#result-other-costs");
+    const totalCost = document.querySelector("#result-total-cost");
+    const quantity = document.querySelector("#result-quantity");
+    const unitCost = document.querySelector("#result-unit-cost");
+    const salePrice = document.querySelector("#result-sale-price");
+    const unitProfit = document.querySelector("#result-unit-profit");
+    const projectedProfit = document.querySelector("#result-projected-profit");
+    const appliedMargin = document.querySelector("#result-margin");
+    const stockForm = document.querySelector("#save-to-stock-form");
+    const stockProductName = document.querySelector("#stock-product-name");
+    const stockSaveButton = document.querySelector("#save-to-stock");
+    const stockSaveFeedback = document.querySelector("#stock-save-feedback");
+    const savedProductLink = document.querySelector("#view-saved-product");
+    let latestCalculation = null;
+
+    const brlFormatter = new Intl.NumberFormat("pt-BR", {
+        style: "currency",
+        currency: "BRL",
+    });
+    const amountFormatter = new Intl.NumberFormat("pt-BR", {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+    });
+    const rateFormatter = new Intl.NumberFormat("pt-BR", {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 6,
+    });
+
+    function formatBrl(value) {
+        return brlFormatter.format(Number(value));
+    }
+
+    function formatAmount(value, currency) {
+        return `${amountFormatter.format(Number(value))} ${currency}`;
+    }
+
+    form.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        errorMessage.textContent = "";
+        resultPanel.hidden = true;
+        latestCalculation = null;
+        stockSaveFeedback.textContent = "";
+        stockSaveFeedback.classList.remove(
+            "feedback-success",
+            "feedback-error",
+        );
+        savedProductLink.hidden = true;
+        stockSaveButton.disabled = false;
+        stockSaveButton.textContent = "Salvar no estoque";
+        submitButton.disabled = true;
+        submitButton.textContent = "Calculando...";
+
+        const payload = {
+            product_currency: productCurrencyInput.value,
+            product_amount: productAmountInput.value,
+            freight_currency: freightCurrencyInput.value,
+            freight_amount: freightAmountInput.value,
+            taxes_brl: taxesInput.value,
+            other_costs_brl: otherCostsInput.value,
+            quantity: Number(quantityInput.value),
+            margin_percent: marginInput.value,
+        };
+
+        try {
+            const response = await fetch("/imports/calculate", {
+                method: "POST",
+                headers: {"Content-Type": "application/json"},
+                body: JSON.stringify(payload),
+            });
+
+            if (!response.ok) {
+                throw new Error(await getApiErrorMessage(response));
+            }
+
+            const result = await response.json();
+
+            productOriginal.textContent = formatAmount(
+                result.product_amount,
+                result.product_currency,
+            );
+            productRate.textContent = (
+                `1 ${result.product_currency} = `
+                + `${rateFormatter.format(Number(result.product_exchange_rate))} BRL`
+            );
+            productCost.textContent = formatBrl(result.product_cost_brl);
+            freightOriginal.textContent = formatAmount(
+                result.freight_amount,
+                result.freight_currency,
+            );
+            freightRate.textContent = result.freight_exchange_rate === null
+                ? "Não necessária"
+                : (
+                    `1 ${result.freight_currency} = `
+                    + `${rateFormatter.format(Number(result.freight_exchange_rate))} BRL`
+                );
+            freightCost.textContent = formatBrl(result.freight_cost_brl);
+            taxes.textContent = formatBrl(result.taxes_brl);
+            otherCosts.textContent = formatBrl(result.other_costs_brl);
+            totalCost.textContent = formatBrl(result.total_import_cost_brl);
+            quantity.textContent = `${result.quantity} unidade(s)`;
+            unitCost.textContent = formatBrl(result.unit_cost_brl);
+            salePrice.textContent = formatBrl(
+                result.suggested_sale_price_brl,
+            );
+            unitProfit.textContent = formatBrl(
+                result.expected_profit_per_unit_brl,
+            );
+            projectedProfit.textContent = formatBrl(
+                result.projected_profit_brl,
+            );
+            appliedMargin.textContent = (
+                `${amountFormatter.format(Number(result.margin_percent))}%`
+            );
+
+            latestCalculation = result;
+            resultPanel.hidden = false;
+            resultPanel.scrollIntoView({behavior: "smooth", block: "nearest"});
+        } catch (error) {
+            errorMessage.textContent = (
+                error instanceof Error
+                    ? error.message
+                    : "Não foi possível realizar o cálculo."
+            );
+        } finally {
+            submitButton.disabled = false;
+            submitButton.textContent = "Calcular importação";
+        }
+    });
+
+    stockForm.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        stockSaveFeedback.textContent = "";
+        stockSaveFeedback.classList.remove(
+            "feedback-success",
+            "feedback-error",
+        );
+
+        if (!latestCalculation) {
+            stockSaveFeedback.textContent = "Faça o cálculo antes de salvar.";
+            stockSaveFeedback.classList.add("feedback-error");
+            return;
+        }
+
+        stockSaveButton.disabled = true;
+        stockSaveButton.textContent = "Salvando...";
+
+        const productPayload = {
+            name: stockProductName.value.trim(),
+            quantity: latestCalculation.quantity,
+            unit_cost_brl: latestCalculation.unit_cost_brl,
+            margin_percent: latestCalculation.margin_percent,
+        };
+
+        try {
+            const response = await fetch("/products", {
+                method: "POST",
+                headers: {"Content-Type": "application/json"},
+                body: JSON.stringify(productPayload),
+            });
+
+            if (!response.ok) {
+                throw new Error(await getApiErrorMessage(response));
+            }
+
+            stockSaveFeedback.textContent = (
+                `Produto "${productPayload.name}" salvo com sucesso.`
+            );
+            stockSaveFeedback.classList.add("feedback-success");
+            savedProductLink.hidden = false;
+            stockSaveButton.textContent = "Produto salvo";
+        } catch (error) {
+            stockSaveFeedback.textContent = (
+                error instanceof Error
+                    ? error.message
+                    : "Não foi possível salvar o produto."
+            );
+            stockSaveFeedback.classList.add("feedback-error");
+            stockSaveButton.disabled = false;
+            stockSaveButton.textContent = "Salvar no estoque";
+        }
+    });
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+    initializeStockPage();
+    initializeCalculatorPage();
 });

@@ -1,7 +1,7 @@
 import sqlite3
-
+from app.services.sales import calculate_sale_totals
 from app.database import get_connection
-from app.schemas import ProductCreate, ProductResponse, ProductUpdate
+from app.schemas import ProductCreate, ProductResponse, ProductUpdate, SaleCreate, SaleResponse
 from app.services.money import brl_to_cents, cents_to_brl
 from decimal import Decimal
 
@@ -150,4 +150,39 @@ def update_product(product_id: int, product: ProductUpdate) -> bool:
         raise
 
     finally: 
+        connection.close()
+
+def create_sale(sale: SaleCreate) -> SaleResponse:
+    connection = get_connection()
+
+    try:
+        cursor = connection.execute("""
+            SELECT id,
+            name,
+            quantity,
+            unit_cost
+            FROM products
+            WHERE id = ?
+        """, (sale.product_id,))
+
+        product_row = cursor.fetchone()
+
+        if product_row is None:
+            raise ValueError("Produto não encontrado")
+        if sale.quantity > product_row["quantity"]:
+            raise ValueError("Estoque insuficiente")
+        
+        unit_cost_brl = cents_to_brl(product_row["unit_cost"])
+
+        total_revenue_brl, total_cost_brl, profit_brl = calculate_sale_totals(
+            unit_cost_brl=unit_cost_brl,
+            unit_sale_price_brl=sale.unit_sale_price_brl,
+            quantity=sale.quantity,
+        )
+        
+    except (sqlite3.Error, ValueError):
+        connection.rollback()
+        raise
+
+    finally:
         connection.close()

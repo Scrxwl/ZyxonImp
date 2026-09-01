@@ -8,6 +8,7 @@ from app.routers.pages import router as pages_router
 from app.routers.products import router as products_router
 from app.routers.system import router as system_router
 from app.routers.pricing import router as pricing_router
+from app.routers.imports import router as imports_router
 
 APP_DIR = Path(__file__).resolve().parent
 
@@ -33,3 +34,4 @@ app.include_router(pages_router)
 app.include_router(products_router)
 app.include_router(exchange_router)
 app.include_router(pricing_router)
+app.include_router(imports_router)
