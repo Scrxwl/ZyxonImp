@@ -3,6 +3,7 @@ from pathlib import Path
 
 import pytest
 
+from app import database
 from app.database import get_connection
 
 
@@ -194,6 +195,70 @@ def test_product_with_sale_cannot_be_deleted(
         connection.close()
 
     assert sale_count == 1
+
+
+def test_init_db_migrates_legacy_sales_table(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    database_path = tmp_path / "legacy" / "zyxonimp.db"
+    database_path.parent.mkdir(parents=True)
+    monkeypatch.setattr(database, "DATABASE_PATH", database_path)
+    connection = sqlite3.connect(database_path)
+    try:
+        connection.execute(
+            """
+            CREATE TABLE sales (
+                id INTEGER PRIMARY KEY,
+                product_id INTEGER NOT NULL,
+                product_name TEXT NOT NULL,
+                quantity INTEGER NOT NULL,
+                unit_cost INTEGER NOT NULL,
+                sale_price INTEGER NOT NULL,
+                total_revenue INTEGER NOT NULL,
+                profit INTEGER NOT NULL,
+                sold_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+            )
+            """
+        )
+        connection.execute(
+            """
+            INSERT INTO sales (
+                product_id,
+                product_name,
+                quantity,
+                unit_cost,
+                sale_price,
+                total_revenue,
+                profit
+            )
+            VALUES (?, ?, ?, ?, ?, ?, ?)
+            """,
+            (1, "Produto legado", 1, 5000, 8000, 8000, 3000),
+        )
+        connection.commit()
+    finally:
+        connection.close()
+
+    database.init_db()
+    migrated_connection = database.get_connection()
+    try:
+        columns = {
+            row["name"]
+            for row in migrated_connection.execute(
+                "PRAGMA table_info(sales)"
+            ).fetchall()
+        }
+        legacy_sale = migrated_connection.execute(
+            "SELECT status, cancelled_at, cancellation_reason FROM sales"
+        ).fetchone()
+    finally:
+        migrated_connection.close()
+
+    assert {"status", "cancelled_at", "cancellation_reason"} <= columns
+    assert legacy_sale["status"] == "completed"
+    assert legacy_sale["cancelled_at"] is None
+    assert legacy_sale["cancellation_reason"] is None
 
 
 def test_get_connection_enables_foreign_keys(isolated_database: Path) -> None:

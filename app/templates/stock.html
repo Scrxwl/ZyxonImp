@@ -45,7 +45,7 @@
                             <tr>
                                 <td>{{ product.name }}</td>
                                 <td>{{ product.quantity }}</td>
-                                <td>R$ {{ product.unit_cost_brl }}</td>
+                                <td>{{ product.unit_cost_brl | brl }}</td>
                                 <td>
                                     {% if product.quantity <= 5 %}
                                         <span class="status low-stock">
@@ -151,9 +151,9 @@
                     <input
                         id="product-cost"
                         name="unit_cost_brl"
-                        type="number"
-                        min="0"
-                        step="0.01"
+                        type="text"
+                        inputmode="decimal"
+                        pattern="[0-9]+([,.][0-9]{1,2})?"
                         placeholder="0,00"
                         required
                     >

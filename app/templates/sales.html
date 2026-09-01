@@ -1,4 +1,264 @@
 {% extends "base.html" %}
 
 {% block content %}
+    <div
+        id="sales-feedback"
+        class="feedback"
+        role="status"
+        aria-live="polite"
+    ></div>
+
+    <section class="sales-intro">
+        <p class="eyebrow">Operação comercial</p>
+        <h2>Acompanhe seus resultados</h2>
+        <p>
+            Cada venda reduz o estoque automaticamente. Cancelamentos ficam
+            no histórico e devolvem as unidades ao produto.
+        </p>
+    </section>
+
+    <section class="stats-grid sales-stats" aria-label="Resumo de vendas">
+        <article class="stat-card">
+            <p class="stat-label">Faturamento</p>
+            <strong>{{ total_revenue | brl }}</strong>
+            <span>Apenas vendas concluídas</span>
+        </article>
+
+        <article class="stat-card">
+            <p class="stat-label">Lucro</p>
+            <strong>{{ total_profit | brl }}</strong>
+            <span>Receita menos custo</span>
+        </article>
+
+        <article class="stat-card">
+            <p class="stat-label">Unidades vendidas</p>
+            <strong>{{ units_sold }}</strong>
+            <span>Sem contar vendas canceladas</span>
+        </article>
+
+        <article class="stat-card">
+            <p class="stat-label">Vendas concluídas</p>
+            <strong>{{ completed_sales_count }}</strong>
+            <span>{{ sales | length }} vendas registradas</span>
+        </article>
+    </section>
+
+    <section class="sales-grid">
+        <article class="panel sale-entry-panel">
+            <header class="panel-header">
+                <div>
+                    <p class="eyebrow">Nova operação</p>
+                    <h2>Registrar venda</h2>
+                </div>
+            </header>
+
+            {% if available_products %}
+                <form id="sale-form" class="sale-form">
+                    <label class="form-field">
+                        <span>Produto</span>
+                        <select id="sale-product" name="product_id" required>
+                            <option value="" selected disabled>
+                                Selecione um produto
+                            </option>
+                            {% for product in available_products %}
+                                <option
+                                    value="{{ product.id }}"
+                                    data-stock="{{ product.quantity }}"
+                                    data-cost="{{ product.unit_cost_brl }}"
+                                >
+                                    {{ product.name }} — {{ product.quantity }} disponível(is)
+                                </option>
+                            {% endfor %}
+                        </select>
+                    </label>
+
+                    <div id="selected-product-info" class="sale-product-info" hidden>
+                        <span>
+                            Estoque: <strong id="sale-available-stock">—</strong>
+                        </span>
+                        <span>
+                            Custo: <strong id="sale-product-cost">—</strong>
+                        </span>
+                    </div>
+
+                    <div class="form-grid">
+                        <label class="form-field">
+                            <span>Quantidade</span>
+                            <input
+                                id="sale-quantity"
+                                name="quantity"
+                                type="number"
+                                min="1"
+                                step="1"
+                                value="1"
+                                required
+                            >
+                        </label>
+
+                        <label class="form-field">
+                            <span>Preço de venda por unidade</span>
+                            <input
+                                id="sale-unit-price"
+                                name="unit_sale_price_brl"
+                                type="text"
+                                inputmode="decimal"
+                                pattern="[0-9]+([,.][0-9]{1,2})?"
+                                placeholder="0,00"
+                                required
+                            >
+                        </label>
+                    </div>
+
+                    <p id="sale-form-error" class="form-error" role="alert"></p>
+
+                    <button
+                        id="save-sale"
+                        class="primary-button sale-submit"
+                        type="submit"
+                    >
+                        Registrar venda
+                    </button>
+                </form>
+            {% else %}
+                <div class="empty-state compact-empty-state">
+                    <h3>Nenhum produto disponível</h3>
+                    <p>Adicione unidades ao estoque antes de registrar vendas.</p>
+                    <a class="primary-button" href="/estoque">Ir para o estoque</a>
+                </div>
+            {% endif %}
+        </article>
+
+        <article class="panel sales-history-panel">
+            <header class="panel-header">
+                <div>
+                    <p class="eyebrow">Histórico permanente</p>
+                    <h2>Vendas registradas</h2>
+                </div>
+                <span class="summary-text">{{ sales | length }} registro(s)</span>
+            </header>
+
+            {% if sales %}
+                <div class="table-wrapper">
+                    <table class="sales-table">
+                        <thead>
+                            <tr>
+                                <th>Data</th>
+                                <th>Produto</th>
+                                <th>Qtd.</th>
+                                <th>Preço unit.</th>
+                                <th>Faturamento</th>
+                                <th>Lucro</th>
+                                <th>Status</th>
+                                <th>Ação</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for sale in sales %}
+                                <tr class="{% if sale.status == 'cancelled' %}cancelled-row{% endif %}">
+                                    <td>{{ sale.sold_at | local_datetime }}</td>
+                                    <td>
+                                        <strong>{{ sale.product_name }}</strong>
+                                        {% if sale.cancellation_reason %}
+                                            <small class="sale-reason">
+                                                Motivo: {{ sale.cancellation_reason }}
+                                            </small>
+                                        {% endif %}
+                                    </td>
+                                    <td>{{ sale.quantity }}</td>
+                                    <td>{{ sale.unit_sale_price_brl | brl }}</td>
+                                    <td>{{ sale.total_revenue_brl | brl }}</td>
+                                    <td class="{% if sale.profit_brl < 0 %}negative-value{% else %}positive-value{% endif %}">
+                                        {{ sale.profit_brl | brl }}
+                                    </td>
+                                    <td>
+                                        {% if sale.status == "completed" %}
+                                            <span class="status available">Concluída</span>
+                                        {% else %}
+                                            <span class="status cancelled-status">Cancelada</span>
+                                        {% endif %}
+                                    </td>
+                                    <td>
+                                        {% if sale.status == "completed" %}
+                                            <button
+                                                class="danger-button open-cancel-sale"
+                                                type="button"
+                                                data-id="{{ sale.id }}"
+                                                data-product="{{ sale.product_name }}"
+                                            >
+                                                Cancelar
+                                            </button>
+                                        {% else %}
+                                            <span class="muted-action">Sem ação</span>
+                                        {% endif %}
+                                    </td>
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            {% else %}
+                <div class="empty-state compact-empty-state">
+                    <h3>Nenhuma venda registrada</h3>
+                    <p>Use o formulário ao lado para registrar a primeira.</p>
+                </div>
+            {% endif %}
+        </article>
+    </section>
+
+    <dialog id="cancel-sale-dialog" class="product-dialog sale-cancel-dialog">
+        <form id="cancel-sale-form" class="product-form">
+            <header class="dialog-header">
+                <div>
+                    <p class="eyebrow">Preservar histórico</p>
+                    <h2>Cancelar venda</h2>
+                </div>
+                <button
+                    id="close-cancel-sale-dialog"
+                    class="icon-button"
+                    type="button"
+                    aria-label="Fechar cancelamento"
+                >
+                    ×
+                </button>
+            </header>
+
+            <input id="cancel-sale-id" type="hidden">
+
+            <p class="cancel-sale-description">
+                As unidades de <strong id="cancel-sale-product">—</strong>
+                voltarão ao estoque. A venda permanecerá no histórico.
+            </p>
+
+            <label class="form-field">
+                <span>Motivo do cancelamento</span>
+                <textarea
+                    id="cancellation-reason"
+                    name="cancellation_reason"
+                    minlength="3"
+                    maxlength="255"
+                    rows="4"
+                    required
+                ></textarea>
+            </label>
+
+            <p id="cancel-sale-error" class="form-error" role="alert"></p>
+
+            <footer class="form-actions">
+                <button
+                    id="dismiss-cancel-sale"
+                    class="secondary-button"
+                    type="button"
+                >
+                    Voltar
+                </button>
+                <button
+                    id="confirm-cancel-sale"
+                    class="danger-button cancel-confirm-button"
+                    type="submit"
+                >
+                    Confirmar cancelamento
+                </button>
+            </footer>
+        </form>
+    </dialog>
 {% endblock %}

@@ -1,3 +1,4 @@
+import re
 from decimal import Decimal
 from unittest.mock import AsyncMock
 
@@ -35,12 +36,95 @@ def test_root_and_status_routes(client: TestClient) -> None:
     assert status_response.json() == {"status": "ok"}
 
 
+def test_dashboard_balances_stock_and_completed_sales(
+    client: TestClient,
+) -> None:
+    product_id = client.post("/products", json=product_payload()).json()["id"]
+    client.post(
+        "/products",
+        json=product_payload(
+            name="Mouse",
+            quantity=10,
+            unit_cost_brl="50.00",
+        ),
+    )
+    client.post(
+        "/products",
+        json=product_payload(
+            name="Produto esgotado",
+            quantity=0,
+            unit_cost_brl="80.00",
+        ),
+    )
+    client.post(
+        "/sales",
+        json={
+            "product_id": product_id,
+            "quantity": 1,
+            "unit_sale_price_brl": "200.00",
+        },
+    )
+    cancelled_sale_id = client.post(
+        "/sales",
+        json={
+            "product_id": product_id,
+            "quantity": 1,
+            "unit_sale_price_brl": "250.00",
+        },
+    ).json()["id"]
+    client.post(
+        f"/sales/{cancelled_sale_id}/cancel",
+        json={"cancellation_reason": "Venda duplicada"},
+    )
+
+    response = client.get("/")
+
+    assert response.status_code == 200
+    assert 'id="inventory-dashboard-panel"' in response.text
+    assert 'id="sales-dashboard-panel"' in response.text
+    assert re.search(
+        r'id="dashboard-available-products".*?<strong>2</strong>',
+        response.text,
+        re.DOTALL,
+    )
+    assert 'id="dashboard-inventory-value"' in response.text
+    assert "R$ 799,80" in response.text
+    assert 'id="dashboard-revenue"' in response.text
+    assert "R$ 200,00" in response.text
+    assert 'id="dashboard-profit"' in response.text
+    assert "R$ 50,10" in response.text
+    assert "Produto mais vendido" in response.text
+    assert "Teclado" in response.text
+    assert "Concluída" in response.text
+    assert "Cancelada" in response.text
+
+
 @pytest.mark.parametrize("path", ["/estoque", "/vendas", "/calculadora"])
 def test_page_routes_return_html(client: TestClient, path: str) -> None:
     response = client.get(path)
 
     assert response.status_code == 200
     assert response.headers["content-type"].startswith("text/html")
+
+
+def test_frontend_normalizes_decimal_comma_before_api_requests(
+    client: TestClient,
+) -> None:
+    client.post("/products", json=product_payload())
+
+    calculator_page = client.get("/calculadora")
+    stock_page = client.get("/estoque")
+    sales_page = client.get("/vendas")
+    script = client.get("/static/js/app.js")
+
+    assert calculator_page.text.count('inputmode="decimal"') == 5
+    assert 'id="product-cost"' in stock_page.text
+    assert 'inputmode="decimal"' in stock_page.text
+    assert 'id="sale-unit-price"' in sales_page.text
+    assert 'inputmode="decimal"' in sales_page.text
+    assert "function normalizeDecimalInput" in script.text
+    assert 'return trimmedValue.replace(",", ".")' in script.text
+    assert "unit_sale_price_brl: normalizeDecimalInput" in script.text
 
 
 def test_calculator_page_connects_import_calculation(
@@ -67,6 +151,48 @@ def test_calculator_page_connects_import_calculation(
     assert 'fetch("/products"' in script_response.text
 
 
+def test_sales_page_connects_create_and_cancel_actions(
+    client: TestClient,
+) -> None:
+    client.post("/products", json=product_payload())
+
+    page_response = client.get("/vendas")
+    script_response = client.get("/static/js/app.js")
+
+    assert page_response.status_code == 200
+    assert 'id="sale-form"' in page_response.text
+    assert 'id="sale-product"' in page_response.text
+    assert 'id="sale-quantity"' in page_response.text
+    assert 'id="sale-unit-price"' in page_response.text
+    assert 'id="cancel-sale-dialog"' in page_response.text
+    assert script_response.status_code == 200
+    assert 'fetch("/sales"' in script_response.text
+    assert "`/sales/${cancelSaleId.value}/cancel`" in script_response.text
+
+
+def test_sales_page_shows_saved_sale_and_totals(
+    client: TestClient,
+) -> None:
+    product_id = client.post("/products", json=product_payload()).json()["id"]
+    client.post(
+        "/sales",
+        json={
+            "product_id": product_id,
+            "quantity": 2,
+            "unit_sale_price_brl": "200.00",
+        },
+    )
+
+    response = client.get("/vendas")
+
+    assert response.status_code == 200
+    assert "Teclado" in response.text
+    assert "R$ 400,00" in response.text
+    assert "R$ 100,20" in response.text
+    assert "Concluída" in response.text
+    assert "Cancelar" in response.text
+
+
 def test_stock_page_shows_product_controls(client: TestClient) -> None:
     client.post("/products", json=product_payload())
 
@@ -76,6 +202,7 @@ def test_stock_page_shows_product_controls(client: TestClient) -> None:
     assert "Adicionar produto" in response.text
     assert "Editar" in response.text
     assert "Excluir" in response.text
+    assert "R$ 149,90" in response.text
 
 
 def test_product_lifecycle_through_api(client: TestClient) -> None:
@@ -401,3 +528,123 @@ def test_import_result_can_be_saved_as_product(
     assert product["quantity"] == 10
     assert product["unit_cost_brl"] == "72.00"
     assert Decimal(product["margin_percent"]) == Decimal("20")
+
+
+def test_sale_lifecycle_through_api(client: TestClient) -> None:
+    product_response = client.post("/products", json=product_payload())
+    product_id = product_response.json()["id"]
+
+    create_response = client.post(
+        "/sales",
+        json={
+            "product_id": product_id,
+            "quantity": 2,
+            "unit_sale_price_brl": "200.00",
+        },
+    )
+
+    assert create_response.status_code == 201
+    created_sale = create_response.json()
+    assert created_sale["product_name"] == "Teclado"
+    assert created_sale["quantity"] == 2
+    assert created_sale["unit_cost_brl"] == "149.90"
+    assert created_sale["total_revenue_brl"] == "400.00"
+    assert created_sale["profit_brl"] == "100.20"
+    assert created_sale["status"] == "completed"
+    assert client.get(f"/products/{product_id}").json()["quantity"] == 1
+
+    list_response = client.get("/sales")
+    assert list_response.status_code == 200
+    assert [sale["id"] for sale in list_response.json()] == [
+        created_sale["id"]
+    ]
+
+    cancel_response = client.post(
+        f"/sales/{created_sale['id']}/cancel",
+        json={"cancellation_reason": "Cliente desistiu"},
+    )
+
+    assert cancel_response.status_code == 200
+    assert cancel_response.json()["status"] == "cancelled"
+    assert cancel_response.json()["cancellation_reason"] == "Cliente desistiu"
+    assert client.get(f"/products/{product_id}").json()["quantity"] == 3
+
+
+def test_sale_routes_return_domain_errors(client: TestClient) -> None:
+    missing_product_response = client.post(
+        "/sales",
+        json={
+            "product_id": 999_999,
+            "quantity": 1,
+            "unit_sale_price_brl": "100.00",
+        },
+    )
+    assert missing_product_response.status_code == 404
+
+    product_response = client.post("/products", json=product_payload())
+    product_id = product_response.json()["id"]
+    insufficient_response = client.post(
+        "/sales",
+        json={
+            "product_id": product_id,
+            "quantity": 4,
+            "unit_sale_price_brl": "200.00",
+        },
+    )
+    assert insufficient_response.status_code == 409
+    assert insufficient_response.json()["detail"] == "Estoque insuficiente"
+
+    missing_sale_response = client.post(
+        "/sales/999999/cancel",
+        json={"cancellation_reason": "Venda incorreta"},
+    )
+    assert missing_sale_response.status_code == 404
+
+
+def test_sale_cannot_be_cancelled_twice(client: TestClient) -> None:
+    product_id = client.post("/products", json=product_payload()).json()["id"]
+    sale_id = client.post(
+        "/sales",
+        json={
+            "product_id": product_id,
+            "quantity": 1,
+            "unit_sale_price_brl": "200.00",
+        },
+    ).json()["id"]
+    payload = {"cancellation_reason": "Venda duplicada"}
+
+    assert client.post(f"/sales/{sale_id}/cancel", json=payload).status_code == 200
+    second_response = client.post(f"/sales/{sale_id}/cancel", json=payload)
+
+    assert second_response.status_code == 409
+    assert second_response.json()["detail"] == "Venda já está cancelada"
+
+
+def test_sale_cancel_rejects_short_reason(client: TestClient) -> None:
+    response = client.post(
+        "/sales/1/cancel",
+        json={"cancellation_reason": "no"},
+    )
+
+    assert response.status_code == 422
+
+
+def test_product_with_sale_cannot_be_deleted_through_api(
+    client: TestClient,
+) -> None:
+    product_id = client.post("/products", json=product_payload()).json()["id"]
+    client.post(
+        "/sales",
+        json={
+            "product_id": product_id,
+            "quantity": 1,
+            "unit_sale_price_brl": "200.00",
+        },
+    )
+
+    response = client.delete(f"/products/{product_id}")
+
+    assert response.status_code == 409
+    assert response.json()["detail"] == (
+        "Produto com vendas não pode ser excluído"
+    )

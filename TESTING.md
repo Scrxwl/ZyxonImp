@@ -30,6 +30,9 @@ python -m pytest -v
 | `tests/test_database.py` | Inicialização do SQLite e chaves estrangeiras |
 | `tests/test_crud.py` | Criação, leitura, listagem, atualização e exclusão |
 | `tests/test_exchange.py` | Normalização, leitura da cotação e erros externos |
+| `tests/test_import_cost.py` | Custo total e custo unitário de importação |
+| `tests/test_sales.py` | Faturamento, custo e lucro das vendas |
+| `tests/test_dates.py` | Interpretação de UTC e conversão para o horário local |
 | `tests/test_routes.py` | Rotas, validações e códigos HTTP |
 
 ## Isolamento

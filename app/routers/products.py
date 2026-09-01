@@ -1,3 +1,5 @@
+import sqlite3
+
 from fastapi import APIRouter, HTTPException
 
 from app.crud import (
@@ -42,7 +44,13 @@ def read_product(product_id: int):
 
 @router.delete("/{product_id}")
 def remove_product(product_id: int):
-    deleted = delete_product(product_id)
+    try:
+        deleted = delete_product(product_id)
+    except sqlite3.IntegrityError as error:
+        raise HTTPException(
+            status_code=409,
+            detail="Produto com vendas não pode ser excluído",
+        ) from error
 
     if not deleted:
         raise HTTPException(

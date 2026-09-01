@@ -49,6 +49,30 @@ def init_db() -> None:
             )
             """)
 
+        sales_columns = {
+            row["name"]
+            for row in connection.execute("PRAGMA table_info(sales)").fetchall()
+        }
+
+        if "status" not in sales_columns:
+            connection.execute(
+                """
+                ALTER TABLE sales
+                ADD COLUMN status TEXT NOT NULL DEFAULT 'completed'
+                CHECK(status IN ('completed', 'cancelled'))
+                """
+            )
+
+        if "cancelled_at" not in sales_columns:
+            connection.execute(
+                "ALTER TABLE sales ADD COLUMN cancelled_at TEXT"
+            )
+
+        if "cancellation_reason" not in sales_columns:
+            connection.execute(
+                "ALTER TABLE sales ADD COLUMN cancellation_reason TEXT"
+            )
+
         connection.commit()
     finally: 
         connection.close()

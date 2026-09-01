@@ -29,6 +29,7 @@ a {
     text-decoration: none;
 }
 
+
 .app-layout {
     display: grid;
     grid-template-columns: 260px minmax(0, 1fr);
@@ -194,9 +195,127 @@ a {
 
 .dashboard-grid {
     display: grid;
-    grid-template-columns: minmax(0, 1fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 24px;
     align-items: start;
+}
+
+.dashboard-panel {
+    min-width: 0;
+}
+
+.dashboard-panel-summary {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+    margin-bottom: 24px;
+}
+
+.dashboard-panel-summary > div {
+    padding: 16px;
+    background-color: var(--background-color);
+    border-radius: 10px;
+}
+
+.dashboard-panel-summary span,
+.top-product-summary > span,
+.top-product-summary small,
+.dashboard-section-heading span,
+.dashboard-list li > div > span,
+.dashboard-empty span {
+    color: var(--muted-text-color);
+    font-size: 0.78rem;
+}
+
+.dashboard-panel-summary strong {
+    display: block;
+    margin-top: 4px;
+    font-size: 1.35rem;
+}
+
+.dashboard-section-heading {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 10px;
+}
+
+.dashboard-section-heading h3 {
+    margin: 0;
+    font-size: 0.95rem;
+}
+
+.dashboard-list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.dashboard-list li {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 13px 0;
+    border-bottom: 1px solid var(--border-color);
+}
+
+.dashboard-list li:last-child {
+    border-bottom: 0;
+}
+
+.dashboard-list li > div:first-child {
+    min-width: 0;
+}
+
+.dashboard-list li > div > strong,
+.dashboard-list li > div > span {
+    display: block;
+}
+
+.dashboard-list li > div > strong {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.top-product-summary {
+    display: flex;
+    flex-direction: column;
+    margin-bottom: 24px;
+    padding: 16px;
+    background-color: #eff6ff;
+    border: 1px solid #bfdbfe;
+    border-radius: 10px;
+}
+
+.top-product-summary strong {
+    margin: 3px 0 1px;
+    color: var(--primary-color);
+}
+
+.dashboard-sale-result {
+    flex: 0 0 auto;
+    text-align: right;
+}
+
+.dashboard-sale-result .status {
+    margin-top: 4px;
+}
+
+.dashboard-empty {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    padding: 20px;
+    text-align: center;
+    background-color: var(--background-color);
+    border-radius: 10px;
+}
+
+.dashboard-empty-success strong {
+    color: var(--success-color);
 }
 
 .panel {
@@ -454,7 +573,8 @@ button {
 }
 
 .form-field input,
-.form-field select {
+.form-field select,
+.form-field textarea {
     width: 100%;
     min-height: 44px;
     padding: 9px 12px;
@@ -466,7 +586,8 @@ button {
 }
 
 .form-field input:focus,
-.form-field select:focus {
+.form-field select:focus,
+.form-field textarea:focus {
     border-color: var(--primary-color);
     box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
 }
@@ -665,6 +786,122 @@ button {
     margin: 0;
 }
 
+.sales-intro {
+    margin-bottom: 24px;
+}
+
+.sales-intro h2 {
+    margin: 0;
+    font-size: 1.5rem;
+}
+
+.sales-intro > p:last-child {
+    max-width: 760px;
+    margin: 8px 0 0;
+    color: var(--muted-text-color);
+}
+
+.sales-stats {
+    margin-bottom: 24px;
+}
+
+.sales-grid {
+    display: grid;
+    grid-template-columns: minmax(300px, 0.65fr) minmax(580px, 1.35fr);
+    gap: 24px;
+    align-items: start;
+}
+
+.sale-entry-panel {
+    position: sticky;
+    top: 24px;
+}
+
+.sale-form {
+    display: grid;
+    gap: 18px;
+}
+
+.sale-product-info {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px 18px;
+    padding: 12px 14px;
+    color: var(--muted-text-color);
+    background-color: var(--background-color);
+    border-radius: 9px;
+    font-size: 0.82rem;
+}
+
+.sale-product-info strong {
+    color: var(--text-color);
+}
+
+.sale-submit {
+    width: 100%;
+}
+
+.sales-table {
+    min-width: 940px;
+}
+
+.sales-table td {
+    vertical-align: middle;
+}
+
+.sale-reason {
+    display: block;
+    max-width: 220px;
+    margin-top: 4px;
+    color: var(--muted-text-color);
+    font-weight: 400;
+}
+
+.cancelled-row {
+    background-color: #fcfcfd;
+}
+
+.cancelled-row > td:not(:last-child) {
+    opacity: 0.72;
+}
+
+.cancelled-status {
+    color: #b42318;
+    background-color: #fef3f2;
+}
+
+.positive-value {
+    color: var(--success-color);
+    font-weight: 700;
+}
+
+.negative-value {
+    color: #b42318;
+    font-weight: 700;
+}
+
+.muted-action {
+    color: var(--muted-text-color);
+    font-size: 0.78rem;
+}
+
+.compact-empty-state {
+    padding: 28px 12px;
+}
+
+.cancel-sale-description {
+    margin: 0 0 20px;
+    color: var(--muted-text-color);
+}
+
+.sale-cancel-dialog textarea {
+    resize: vertical;
+}
+
+.cancel-confirm-button {
+    min-height: 44px;
+}
+
 @media (max-width: 1100px) {
     .stats-grid {
         grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -676,6 +913,14 @@ button {
 
     .calculator-grid {
         grid-template-columns: 1fr;
+    }
+
+    .sales-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .sale-entry-panel {
+        position: static;
     }
 }
 
@@ -729,6 +974,14 @@ button {
     .panel-header {
         align-items: flex-start;
         flex-direction: column;
+    }
+
+    .dashboard-panel-summary {
+        grid-template-columns: 1fr;
+    }
+
+    .dashboard-list li {
+        align-items: flex-start;
     }
 
     .header-actions {

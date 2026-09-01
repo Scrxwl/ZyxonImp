@@ -1,3 +1,17 @@
+function normalizeDecimalInput(value, fieldName) {
+    const decimalPattern = /^\d+(?:[.,]\d{1,2})?$/;
+    const trimmedValue = value.trim();
+
+    if (!decimalPattern.test(trimmedValue)) {
+        throw new Error(
+            `${fieldName}: use até duas casas decimais, `
+            + "com vírgula ou ponto e sem separador de milhar.",
+        );
+    }
+
+    return trimmedValue.replace(",", ".");
+}
+
 function initializeStockPage() {
     const dialog = document.querySelector("#product-dialog");
 
@@ -122,18 +136,20 @@ function initializeStockPage() {
         formError.textContent = "";
         saveButton.disabled = true;
 
-        const id = productId.value;
-        const payload = {
-            name: productName.value.trim(),
-            quantity: Number(productQuantity.value),
-            unit_cost_brl: productCost.value,
-            margin_percent: productMargin.value,
-        };
-
-        const url = id ? `/products/${id}` : "/products";
-        const method = id ? "PUT" : "POST";
-
         try {
+            const id = productId.value;
+            const payload = {
+                name: productName.value.trim(),
+                quantity: Number(productQuantity.value),
+                unit_cost_brl: normalizeDecimalInput(
+                    productCost.value,
+                    "Custo unitário",
+                ),
+                margin_percent: productMargin.value,
+            };
+
+            const url = id ? `/products/${id}` : "/products";
+            const method = id ? "PUT" : "POST";
             const response = await fetch(url, {
                 method,
                 headers: {"Content-Type": "application/json"},
@@ -274,18 +290,33 @@ function initializeCalculatorPage() {
         submitButton.disabled = true;
         submitButton.textContent = "Calculando...";
 
-        const payload = {
-            product_currency: productCurrencyInput.value,
-            product_amount: productAmountInput.value,
-            freight_currency: freightCurrencyInput.value,
-            freight_amount: freightAmountInput.value,
-            taxes_brl: taxesInput.value,
-            other_costs_brl: otherCostsInput.value,
-            quantity: Number(quantityInput.value),
-            margin_percent: marginInput.value,
-        };
-
         try {
+            const payload = {
+                product_currency: productCurrencyInput.value,
+                product_amount: normalizeDecimalInput(
+                    productAmountInput.value,
+                    "Valor dos produtos",
+                ),
+                freight_currency: freightCurrencyInput.value,
+                freight_amount: normalizeDecimalInput(
+                    freightAmountInput.value,
+                    "Valor do frete",
+                ),
+                taxes_brl: normalizeDecimalInput(
+                    taxesInput.value,
+                    "Impostos",
+                ),
+                other_costs_brl: normalizeDecimalInput(
+                    otherCostsInput.value,
+                    "Outros custos",
+                ),
+                quantity: Number(quantityInput.value),
+                margin_percent: normalizeDecimalInput(
+                    marginInput.value,
+                    "Margem",
+                ),
+            };
+
             const response = await fetch("/imports/calculate", {
                 method: "POST",
                 headers: {"Content-Type": "application/json"},
@@ -405,7 +436,185 @@ function initializeCalculatorPage() {
     });
 }
 
+function initializeSalesPage() {
+    const feedback = document.querySelector("#sales-feedback");
+
+    if (!feedback) {
+        return;
+    }
+
+    const feedbackStorageKey = "zyxonimp-sales-feedback";
+    const saleForm = document.querySelector("#sale-form");
+    const productInput = document.querySelector("#sale-product");
+    const quantityInput = document.querySelector("#sale-quantity");
+    const salePriceInput = document.querySelector("#sale-unit-price");
+    const saleFormError = document.querySelector("#sale-form-error");
+    const saveSaleButton = document.querySelector("#save-sale");
+    const productInfo = document.querySelector("#selected-product-info");
+    const availableStock = document.querySelector("#sale-available-stock");
+    const productCost = document.querySelector("#sale-product-cost");
+    const cancelDialog = document.querySelector("#cancel-sale-dialog");
+    const cancelForm = document.querySelector("#cancel-sale-form");
+    const cancelSaleId = document.querySelector("#cancel-sale-id");
+    const cancelSaleProduct = document.querySelector("#cancel-sale-product");
+    const cancellationReason = document.querySelector("#cancellation-reason");
+    const cancelSaleError = document.querySelector("#cancel-sale-error");
+    const confirmCancelButton = document.querySelector(
+        "#confirm-cancel-sale",
+    );
+
+    const brlFormatter = new Intl.NumberFormat("pt-BR", {
+        style: "currency",
+        currency: "BRL",
+    });
+
+    function storeFeedback(message) {
+        window.sessionStorage.setItem(feedbackStorageKey, message);
+    }
+
+    function restoreFeedback() {
+        const message = window.sessionStorage.getItem(feedbackStorageKey);
+
+        if (!message) {
+            return;
+        }
+
+        window.sessionStorage.removeItem(feedbackStorageKey);
+        feedback.textContent = message;
+        feedback.classList.add("feedback-success");
+    }
+
+    function showCancelDialog() {
+        if (typeof cancelDialog.showModal === "function") {
+            cancelDialog.showModal();
+        } else {
+            cancelDialog.setAttribute("open", "");
+        }
+    }
+
+    function closeCancelDialog() {
+        if (typeof cancelDialog.close === "function") {
+            cancelDialog.close();
+        } else {
+            cancelDialog.removeAttribute("open");
+        }
+    }
+
+    restoreFeedback();
+
+    if (saleForm) {
+        productInput.addEventListener("change", () => {
+            const option = productInput.selectedOptions[0];
+            const stock = Number(option.dataset.stock);
+            const cost = Number(option.dataset.cost);
+
+            quantityInput.max = String(stock);
+            quantityInput.value = "1";
+            availableStock.textContent = `${stock} unidade(s)`;
+            productCost.textContent = brlFormatter.format(cost);
+            productInfo.hidden = false;
+        });
+
+        saleForm.addEventListener("submit", async (event) => {
+            event.preventDefault();
+            saleFormError.textContent = "";
+            saveSaleButton.disabled = true;
+            saveSaleButton.textContent = "Registrando...";
+
+            try {
+                const payload = {
+                    product_id: Number(productInput.value),
+                    quantity: Number(quantityInput.value),
+                    unit_sale_price_brl: normalizeDecimalInput(
+                        salePriceInput.value,
+                        "Preço de venda",
+                    ),
+                };
+
+                const response = await fetch("/sales", {
+                    method: "POST",
+                    headers: {"Content-Type": "application/json"},
+                    body: JSON.stringify(payload),
+                });
+
+                if (!response.ok) {
+                    throw new Error(await getApiErrorMessage(response));
+                }
+
+                storeFeedback("Venda registrada e estoque atualizado.");
+                window.location.reload();
+            } catch (error) {
+                saleFormError.textContent = (
+                    error instanceof Error
+                        ? error.message
+                        : "Não foi possível registrar a venda."
+                );
+                saveSaleButton.disabled = false;
+                saveSaleButton.textContent = "Registrar venda";
+            }
+        });
+    }
+
+    document.querySelectorAll(".open-cancel-sale").forEach((button) => {
+        button.addEventListener("click", () => {
+            cancelForm.reset();
+            cancelSaleId.value = button.dataset.id;
+            cancelSaleProduct.textContent = button.dataset.product;
+            cancelSaleError.textContent = "";
+            confirmCancelButton.disabled = false;
+            confirmCancelButton.textContent = "Confirmar cancelamento";
+            showCancelDialog();
+            cancellationReason.focus();
+        });
+    });
+
+    document.querySelector("#close-cancel-sale-dialog").addEventListener(
+        "click",
+        closeCancelDialog,
+    );
+    document.querySelector("#dismiss-cancel-sale").addEventListener(
+        "click",
+        closeCancelDialog,
+    );
+
+    cancelForm.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        cancelSaleError.textContent = "";
+        confirmCancelButton.disabled = true;
+        confirmCancelButton.textContent = "Cancelando...";
+
+        try {
+            const response = await fetch(
+                `/sales/${cancelSaleId.value}/cancel`,
+                {
+                    method: "POST",
+                    headers: {"Content-Type": "application/json"},
+                    body: JSON.stringify({
+                        cancellation_reason: cancellationReason.value,
+                    }),
+                },
+            );
+
+            if (!response.ok) {
+                throw new Error(await getApiErrorMessage(response));
+            }
+
+            storeFeedback("Venda cancelada e unidades devolvidas ao estoque.");
+            window.location.reload();
+        } catch (error) {
+            cancelSaleError.textContent = (
+                error instanceof Error
+                    ? error.message
+                    : "Não foi possível cancelar a venda."
+            );
+            confirmCancelButton.disabled = false;
+            confirmCancelButton.textContent = "Confirmar cancelamento";
+        }
+    });
+}
+
 document.addEventListener("DOMContentLoaded", () => {
     initializeStockPage();
     initializeCalculatorPage();
+    initializeSalesPage();
 });

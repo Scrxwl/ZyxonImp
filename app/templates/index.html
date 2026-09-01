@@ -4,10 +4,10 @@
     <section class="dashboard-intro">
         <div>
             <p class="eyebrow">Resumo do negócio</p>
-            <h2>Acompanhe sua operação em um só lugar.</h2>
+            <h2>Acompanhe sua operação em um só lugar</h2>
             <p>
-                Consulte seu estoque agora. Os indicadores de vendas e lucro
-                serão ativados quando o módulo de vendas for criado.
+                Veja o capital no estoque e o desempenho das vendas sem sair
+                da página inicial.
             </p>
         </div>
     </section>
@@ -19,80 +19,150 @@
             <span>Itens diferentes</span>
         </article>
 
-        <article class="stat-card">
-            <p class="stat-label">Unidades em estoque</p>
-            <strong>{{ total_units }}</strong>
-            <span>Soma das quantidades</span>
-        </article>
-
-        <article class="stat-card">
-            <p class="stat-label">Custo do estoque</p>
-            <strong>R$ {{ inventory_value }}</strong>
+        <article class="stat-card" id="dashboard-inventory-value">
+            <p class="stat-label">Valor do estoque</p>
+            <strong>{{ inventory_value | brl }}</strong>
             <span>Quantidade × custo unitário</span>
         </article>
 
-        <article class="stat-card pending-card">
-            <p class="stat-label">Lucro em vendas</p>
-            <strong>—</strong>
-            <span>Módulo de vendas pendente</span>
+        <article class="stat-card" id="dashboard-revenue">
+            <p class="stat-label">Faturamento</p>
+            <strong>{{ total_revenue | brl }}</strong>
+            <span>Apenas vendas concluídas</span>
+        </article>
+
+        <article class="stat-card" id="dashboard-profit">
+            <p class="stat-label">Lucro</p>
+            <strong>{{ total_profit | brl }}</strong>
+            <span>Faturamento menos custo</span>
         </article>
     </section>
 
-    <section class="dashboard-grid">
-        <article class="panel stock-panel">
+    <section class="dashboard-grid" aria-label="Resumo de estoque e vendas">
+        <article
+            id="inventory-dashboard-panel"
+            class="panel dashboard-panel"
+        >
             <header class="panel-header">
                 <div>
                     <p class="eyebrow">Estoque</p>
-                    <h2>Produtos cadastrados</h2>
+                    <h2>Posição atual</h2>
                 </div>
 
-                <a class="text-link" href="/estoque">Ver estoque completo</a>
+                <a class="text-link" href="/estoque">Abrir estoque</a>
             </header>
 
-            {% if products %}
-                <div class="table-wrapper">
-                    <table>
-                        <thead>
-                            <tr>
-                                <th>Produto</th>
-                                <th>Quantidade</th>
-                                <th>Custo unitário</th>
-                                <th>Situação</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {% for product in products[:5] %}
-                                <tr>
-                                    <td>{{ product.name }}</td>
-                                    <td>{{ product.quantity }}</td>
-                                    <td>R$ {{ product.unit_cost_brl }}</td>
-                                    <td>
-                                        {% if product.quantity <= 5 %}
-                                            <span class="status low-stock">
-                                                Estoque baixo
-                                            </span>
-                                        {% else %}
-                                            <span class="status available">
-                                                Disponível
-                                            </span>
-                                        {% endif %}
-                                    </td>
-                                </tr>
-                            {% endfor %}
-                        </tbody>
-                    </table>
+            <div class="dashboard-panel-summary">
+                <div id="dashboard-available-products">
+                    <span>Produtos disponíveis</span>
+                    <strong>{{ available_products_count }}</strong>
+                </div>
+                <div>
+                    <span>Estoque baixo</span>
+                    <strong>{{ low_stock_count }}</strong>
+                </div>
+            </div>
+
+            <div class="dashboard-section-heading">
+                <h3>Atenção no estoque</h3>
+                <span>5 unidades ou menos</span>
+            </div>
+
+            {% if low_stock_products %}
+                <ul class="dashboard-list">
+                    {% for product in low_stock_products %}
+                        <li>
+                            <div>
+                                <strong>{{ product.name }}</strong>
+                                <span>{{ product.unit_cost_brl | brl }} por unidade</span>
+                            </div>
+                            <span class="status low-stock">
+                                {{ product.quantity }} unidade(s)
+                            </span>
+                        </li>
+                    {% endfor %}
+                </ul>
+            {% elif products %}
+                <div class="dashboard-empty dashboard-empty-success">
+                    <strong>Estoque em bom nível</strong>
+                    <span>Nenhum produto está com 5 unidades ou menos.</span>
                 </div>
             {% else %}
-                <div class="empty-state">
-                    <h3>Nenhum produto cadastrado</h3>
-                    <p>
-                        Use a API de produtos para adicionar o primeiro item
-                        ao seu estoque.
-                    </p>
-                    <a class="primary-button" href="/docs">Abrir documentação</a>
+                <div class="dashboard-empty">
+                    <strong>Nenhum produto cadastrado</strong>
+                    <span>Adicione o primeiro item para acompanhar o estoque.</span>
                 </div>
             {% endif %}
         </article>
 
+        <article
+            id="sales-dashboard-panel"
+            class="panel dashboard-panel"
+        >
+            <header class="panel-header">
+                <div>
+                    <p class="eyebrow">Vendas</p>
+                    <h2>Desempenho comercial</h2>
+                </div>
+
+                <a class="text-link" href="/vendas">Abrir vendas</a>
+            </header>
+
+            <div class="dashboard-panel-summary">
+                <div>
+                    <span>Vendas concluídas</span>
+                    <strong>{{ completed_sales_count }}</strong>
+                </div>
+                <div>
+                    <span>Unidades vendidas</span>
+                    <strong>{{ units_sold }}</strong>
+                </div>
+            </div>
+
+            <div class="top-product-summary">
+                <span>Produto mais vendido</span>
+                {% if top_product_name %}
+                    <strong>{{ top_product_name }}</strong>
+                    <small>{{ top_product_units }} unidade(s) vendida(s)</small>
+                {% else %}
+                    <strong>Ainda sem dados</strong>
+                    <small>Registre uma venda para formar o ranking.</small>
+                {% endif %}
+            </div>
+
+            <div class="dashboard-section-heading">
+                <h3>Vendas recentes</h3>
+                <span>Últimos 5 registros</span>
+            </div>
+
+            {% if recent_sales %}
+                <ul class="dashboard-list sales-dashboard-list">
+                    {% for sale in recent_sales %}
+                        <li>
+                            <div>
+                                <strong>{{ sale.product_name }}</strong>
+                                <span>
+                                    {{ sale.sold_at | local_datetime }}
+                                    · {{ sale.quantity }} unidade(s)
+                                </span>
+                            </div>
+                            <div class="dashboard-sale-result">
+                                <strong>{{ sale.total_revenue_brl | brl }}</strong>
+                                {% if sale.status == "completed" %}
+                                    <span class="status available">Concluída</span>
+                                {% else %}
+                                    <span class="status cancelled-status">Cancelada</span>
+                                {% endif %}
+                            </div>
+                        </li>
+                    {% endfor %}
+                </ul>
+            {% else %}
+                <div class="dashboard-empty">
+                    <strong>Nenhuma venda registrada</strong>
+                    <span>As vendas aparecerão aqui assim que forem lançadas.</span>
+                </div>
+            {% endif %}
+        </article>
     </section>
 {% endblock %}
